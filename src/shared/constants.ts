@@ -151,18 +151,16 @@ export const EMOTE_IDS: readonly EmoteId[] = EMOTES.map((e) => e.id);
 export const INTERACT_KINDS = ['highfive', 'cheers', 'wave'] as const;
 export type InteractKind = (typeof INTERACT_KINDS)[number];
 
-// Held items (packed into 3 free bits of binary tick flags: 0..6 = ZERO extra network bytes!)
-export const HELD_ITEMS = ['none', 'cocktail', 'soda', 'pizza', 'glowstick', 'leblebi', 'seytan_gulduren'] as const;
-export type HeldItem = (typeof HELD_ITEMS)[number];
-
-export const HELD_ITEM_META: Record<Exclude<HeldItem, 'none'>, { icon: string; name: string; useVerb: string; toast: string }> = {
-  cocktail: { icon: '🍹', name: 'Neon Kokteyl', useVerb: 'İç', toast: '🍹 Ferahlatıcı! Enerji +100' },
-  soda: { icon: '🥤', name: 'Buzlu Soda', useVerb: 'İç', toast: '🥤 Ohh buz gibi!' },
-  pizza: { icon: '🍕', name: 'Sıcak Pizza', useVerb: 'Ye', toast: '🍕 Prefinal pizzası gibisi yok!' },
-  glowstick: { icon: '✨', name: 'Glowstick', useVerb: 'Salla & Bırak', toast: '✨ Neon parıltısı!' },
-  leblebi: { icon: '🥜', name: 'Çorum Leblebisi', useVerb: 'Ye', toast: '🥜 Çıtır Çorum leblebisi! Bir avuç daha mı alsan?' },
-  seytan_gulduren: { icon: '🍷', name: 'Şeytan Güldüren', useVerb: 'İç', toast: '🍷 Şeytan Güldüren içtin!' },
-};
+export {
+  HELD_ITEMS,
+  ITEM_REGISTRY,
+  getItemByIndex,
+  getItemIndex,
+  type ConsumeSfxKind,
+  type HeldItem,
+  type HoldableItemId,
+  type ItemDefinition,
+} from './items';
 
 export interface CharacterStyle {
   bodyType: BodyType;

@@ -1,4 +1,5 @@
 import { PLAYER_RADIUS, PLAYER_SPEED, ROOM_HEIGHT, ROOM_WIDTH, TILE } from './constants';
+import type { HoldableItemId } from './items';
 
 export type FurnitureKind =
   | 'dj'
@@ -25,10 +26,7 @@ export type FurnitureKind =
   | 'bird_snail';
 
 export type PropActionKind =
-  | 'grab_drink'
-  | 'grab_pizza'
-  | 'grab_leblebi'
-  | 'grab_glowstick'
+  | 'grab_item'
   | 'play_arcade'
   | 'play_jukebox'
   | 'take_photo'
@@ -36,6 +34,21 @@ export type PropActionKind =
   | 'sit'
   | 'admire_view'
   | 'enlighten_snail';
+
+export interface PropAction {
+  kind: PropActionKind;
+  label: string;
+  range?: number;
+  items?: readonly HoldableItemId[];
+}
+
+export interface GlowSpec {
+  color: number;
+  size: number;
+  alpha: number;
+  freq: number;
+  offsetY?: number;
+}
 
 export interface SeatSpec {
   x: number;
@@ -57,11 +70,8 @@ export interface FurnitureItem {
   colY: number;
   colH: number;
   seats?: readonly SeatSpec[];
-  action?: {
-    kind: PropActionKind;
-    label: string;
-    range?: number;
-  };
+  glow?: GlowSpec;
+  action?: PropAction;
 }
 
 export interface Rect {
@@ -103,6 +113,28 @@ export const BAR_ZONE: Rect = { x: 1076, y: 248, w: 332, h: 296 };
 export const ARCADE_ZONE: Rect = { x: 1076, y: 566, w: 332, h: 214 };
 export const ENTRY_CARPET: Rect = { x: 644, y: 678, w: 152, h: 138 };
 export const ENTRY_MAT: Rect = { x: 656, y: 762, w: 128, h: 38 };
+
+// Single source of truth for architectural & scenic landmarks (shared by art, lighting & server!)
+export const LANDMARKS = {
+  saatKulesiX: 636,
+  saatKulesiClockY: 20,
+  bridgeStartX: 712,
+  bridgeEndX: 1116,
+  bridgeTower1X: 808,
+  bridgeTower2X: 1020,
+  moonX: 1244,
+  moonY: 18,
+  railingTopY: 104,
+  fairyY: 108,
+  neonSignY: 214,
+  djCenterX: DJ_STAGE.x + DJ_STAGE.w / 2,
+  djCenterY: DJ_STAGE.y + 46,
+  djLaserOriginY: DJ_STAGE.y + 30,
+  djEqLeftX: 612,
+  djEqBaseY: 290,
+  snailGlowX: 1395,
+  snailGlowY: 180,
+} as const;
 
 // Helper for creating 3-seater horizontal sofas (facing down or up)
 function make3SeatsH(
@@ -169,6 +201,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 34,
     colY: 150,
     colH: 18,
+    glow: { color: 0xffd166, size: 86, alpha: 0.24, freq: 3.4, offsetY: -5 },
     action: { kind: 'admire_view', label: '🌃 Manzaraya Bak', range: 76 },
   },
   {
@@ -206,6 +239,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 34,
     colY: 146,
     colH: 18,
+    glow: { color: 0xffd166, size: 92, alpha: 0.25, freq: 3.1, offsetY: -5 },
     action: { kind: 'admire_view', label: '🕰️ Manzaraya Bak', range: 82 },
   },
   {
@@ -243,6 +277,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 34,
     colY: 146,
     colH: 18,
+    glow: { color: 0xffd166, size: 92, alpha: 0.25, freq: 3.3, offsetY: -5 },
     action: { kind: 'admire_view', label: '🌉 Manzaraya Bak', range: 82 },
   },
   {
@@ -280,6 +315,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 34,
     colY: 150,
     colH: 18,
+    glow: { color: 0xffd166, size: 86, alpha: 0.24, freq: 3.6, offsetY: -5 },
     action: { kind: 'admire_view', label: '🌃 Manzaraya Bak', range: 76 },
   },
   {
@@ -320,6 +356,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 58,
     colY: 270,
     colH: 32,
+    glow: { color: 0x38e8ff, size: 260, alpha: 0.17, freq: 4.2 },
     action: { kind: 'dj_drop', label: '🎧 Beat Drop!', range: 86 },
   },
   { id: 'speaker-r', kind: 'speaker', x: 860, y: 238, w: 46, h: 64, colY: 268, colH: 32 },
@@ -332,7 +369,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 36,
     colY: 284,
     colH: 18,
-    action: { kind: 'grab_glowstick', label: '✨ Glowstick Al', range: 72 },
+    action: { kind: 'grab_item', label: '✨ Glowstick Al', items: ['glowstick'], range: 72 },
   },
 
   // === INDOOR UPPER-LEFT: PHOTO BOOTH + JUKEBOX ===
@@ -345,6 +382,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 68,
     colY: 286,
     colH: 30,
+    glow: { color: 0x38e8ff, size: 150, alpha: 0.19, freq: 1.8 },
     action: { kind: 'take_photo', label: '📸 Foto Çek!', range: 82 },
   },
   {
@@ -356,13 +394,24 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 68,
     colY: 286,
     colH: 30,
+    glow: { color: 0xff4d8d, size: 130, alpha: 0.18, freq: 3.0 },
     action: { kind: 'play_jukebox', label: '🎵 Şarkı Değiştir', range: 76 },
   },
 
   // === LEFT WING: GRAND VIP VELVET LOUNGE (4 x 3-seater sofas + 2 armchairs = 14 seats!) ===
   { id: 'stanchion-vip-1', kind: 'stanchion', x: 354, y: 362, w: 18, h: 32, colY: 380, colH: 12 },
   { id: 'stanchion-vip-2', kind: 'stanchion', x: 354, y: 718, w: 18, h: 32, colY: 736, colH: 12 },
-  { id: 'lamp-vip-1', kind: 'neon_lamp', x: 46, y: 372, w: 24, h: 52, colY: 404, colH: 18 },
+  {
+    id: 'lamp-vip-1',
+    kind: 'neon_lamp',
+    x: 46,
+    y: 372,
+    w: 24,
+    h: 52,
+    colY: 404,
+    colH: 18,
+    glow: { color: 0xff4d8d, size: 160, alpha: 0.22, freq: 2.2 },
+  },
 
   // Top 3-seater sofa (facing down)
   {
@@ -454,7 +503,13 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 204,
     colY: 268,
     colH: 190,
-    action: { kind: 'grab_drink', label: '🍹 İçecek Al', range: 90 },
+    glow: { color: 0xff4d8d, size: 240, alpha: 0.17, freq: 1.6 },
+    action: {
+      kind: 'grab_item',
+      label: '🍹 İçecek Al',
+      items: ['cocktail', 'soda', 'seytan_gulduren'],
+      range: 90,
+    },
   },
   {
     id: 'stool-1',
@@ -513,7 +568,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 52,
     colY: 492,
     colH: 34,
-    action: { kind: 'grab_pizza', label: '🍕 Pizza Al', range: 78 },
+    action: { kind: 'grab_item', label: '🍕 Pizza Al', items: ['pizza'], range: 78 },
   },
   {
     id: 'leblebi-stand',
@@ -524,7 +579,8 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 50,
     colY: 492,
     colH: 32,
-    action: { kind: 'grab_leblebi', label: '🥜 Leblebi Al', range: 78 },
+    glow: { color: 0xffd166, size: 98, alpha: 0.16, freq: 2.2 },
+    action: { kind: 'grab_item', label: '🥜 Leblebi Al', items: ['leblebi'], range: 78 },
   },
   { id: 'bistro-r1', kind: 'bistro', x: 1094, y: 338, w: 40, h: 40, colY: 354, colH: 20 },
 
@@ -549,6 +605,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 64,
     colY: 618,
     colH: 30,
+    glow: { color: 0x38e8ff, size: 220, alpha: 0.14, freq: 2.8 },
     action: { kind: 'play_arcade', label: '🕹️ Arcade Oyna', range: 74 },
   },
   {
@@ -575,7 +632,17 @@ export const FURNITURE: readonly FurnitureItem[] = [
     seats: make3SeatsH(1142, 742, 1, 698, 756),
     action: { kind: 'sit', label: '🛋️ Koltuğa Otur (3 Kişilik)', range: 70 },
   },
-  { id: 'lamp-arc', kind: 'neon_lamp', x: 1364, y: 594, w: 24, h: 52, colY: 626, colH: 18 },
+  {
+    id: 'lamp-arc',
+    kind: 'neon_lamp',
+    x: 1364,
+    y: 594,
+    w: 24,
+    h: 52,
+    colY: 626,
+    colH: 18,
+    glow: { color: 0xff4d8d, size: 160, alpha: 0.22, freq: 2.5 },
+  },
   { id: 'plant-br', kind: 'plant', x: 1356, y: 718, w: 34, h: 46, colY: 742, colH: 20 },
 
   // === GRAND ENTRANCE FOYER ACCENTS (centered at x = 720) ===

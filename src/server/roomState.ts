@@ -22,7 +22,7 @@ import {
   type EmoteId,
   type PlayerPublic,
 } from '../shared/constants';
-import { findFurnitureById, pickBestSeat, pickSpawnPoint, stepPlayerMovement } from '../shared/roomMap';
+import { LANDMARKS, findFurnitureById, pickBestSeat, pickSpawnPoint, stepPlayerMovement } from '../shared/roomMap';
 import {
   encodeBinaryTick,
   type EmoteEvent,
@@ -406,8 +406,7 @@ export class RoomState {
   handleBeatDrop(playerId: number, server: Server<WsData>) {
     const p = this.players.get(playerId);
     if (!p) return;
-    // Must be near the DJ stage (center x~720, y~284 in 1440x832 room)
-    const dist = Math.hypot(p.x - 720, p.y - 284);
+    const dist = Math.hypot(p.x - LANDMARKS.djCenterX, p.y - LANDMARKS.djCenterY);
     if (dist > 200) return;
 
     const now = Date.now();

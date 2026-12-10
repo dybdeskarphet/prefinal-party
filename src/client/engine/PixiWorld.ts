@@ -13,6 +13,7 @@ import {
   INTERACT_RANGE,
   ROOM_HEIGHT,
   ROOM_WIDTH,
+  getItemByIndex,
   type CharacterStyle,
   type EmoteId,
   type HeldItem,
@@ -456,23 +457,17 @@ export class PixiWorld {
     this.spawnEmote(this.localId, 'sparkle', this.elapsed);
   }
 
-  // Client-side ONLY consume visual/audio feedback (others just see heldItem -> 0!)
+  // Client-side ONLY consume visual/audio feedback (driven declaratively by ITEM_REGISTRY!)
   playLocalConsumeFX(itemIdx: number) {
     if (this.localId == null) return;
     const me = this.actors.get(this.localId);
-    if (!me) return;
-    const name = HELD_ITEMS[itemIdx] ?? 'none';
+    const item = getItemByIndex(itemIdx);
+    if (!me || !item) return;
     me.hopUntil = Math.max(me.hopUntil, this.elapsed + 0.42);
-    if (name === 'pizza' || name === 'leblebi') {
-      sfx.playMunch();
-      this.lighting.spawnBurst(me.rx, me.ry - 24, [0xffd166, 0xff7a45, 0xfff8db], 10);
-    } else if (name === 'glowstick') {
-      sfx.playEmote();
-      this.lighting.spawnBurst(me.rx, me.ry - 26, [0x38e8ff, 0x2ee6a6, 0xff4d8d, 0xffd166], 16);
-    } else {
-      sfx.playDrink();
-      this.lighting.spawnBurst(me.rx, me.ry - 26, [0x38e8ff, 0xff4d8d, 0xffffff], 12);
-    }
+    if (item.consumeSfx === 'munch') sfx.playMunch();
+    else if (item.consumeSfx === 'sparkle') sfx.playEmote();
+    else sfx.playDrink();
+    this.lighting.spawnBurst(me.rx, me.ry - 25, item.burstColors, item.consumeSfx === 'sparkle' ? 16 : 12);
   }
 
   triggerGlobalBeatDrop() {

@@ -4,13 +4,12 @@ import {
   HAIR_COLORS,
   HAIR_LABELS,
   HAIR_STYLES,
-  HELD_ITEMS,
-  HELD_ITEM_META,
   INTERACT_COOLDOWN_MS,
   OUTFIT_COLORS,
   OUTFIT_LABELS,
   OUTFIT_STYLES,
   SKIN_TONES,
+  getItemByIndex,
   type BodyType,
   type CharacterStyle,
   type EmoteId,
@@ -481,13 +480,12 @@ export class PlayerUI {
   }
 
   setHeldItem(itemIdx: number) {
-    const key = HELD_ITEMS[itemIdx] ?? 'none';
-    if (key === 'none') {
+    const item = getItemByIndex(itemIdx);
+    if (!item) {
       this.consumeBtn.classList.add('hidden');
       return;
     }
-    const meta = HELD_ITEM_META[key];
-    this.consumeBtn.textContent = `${meta.icon} ${meta.name} ${meta.useVerb}`;
+    this.consumeBtn.textContent = `${item.icon} ${item.name} ${item.useVerb}`;
     this.consumeBtn.classList.remove('hidden');
   }
 

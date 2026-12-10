@@ -1,6 +1,6 @@
 import { Container, Graphics, Mesh, MeshGeometry, Shader, Sprite, Texture } from 'pixi.js';
 import { ROOM_HEIGHT, ROOM_WIDTH } from '../../shared/constants';
-import { DANCE_FLOOR } from '../../shared/roomMap';
+import { DANCE_FLOOR, FURNITURE, LANDMARKS } from '../../shared/roomMap';
 
 // Single-Quad (2-triangle) GPU Fragment Shader for the 720-tile LED Dance Floor + 60fps Heart Wave!
 // Written in portable GLSL ES 1.00 (WebGL1 + WebGL2 + Safari Metal/ANGLE compatible).
@@ -248,24 +248,23 @@ export class LightingFX {
       this.spotlights.push(sp);
     }
 
-    // Calibrated additive neon & candle halos across the 1440x832 City Terrace + Club
+    // Derive ambient halos directly from LANDMARKS + FURNITURE.glow (zero duplicated coordinates!)
     const glowDefs: [number, number, number, number, number, number][] = [
-      [636, 40, 148, 0xffd166, 0.25, 1.5],     // Çorum Saat Kulesi warm uplight
-      [914, 52, 240, 0xff4d8d, 0.14, 1.9],     // Illuminated Suspension Bridge glow
-      [297, 148, 86, 0xffd166, 0.24, 3.4],     // Terrace table 1 candle
-      [577, 144, 92, 0xffd166, 0.25, 3.1],     // Terrace table 2 candle
-      [863, 144, 92, 0xffd166, 0.25, 3.3],     // Terrace table 3 candle
-      [1105, 148, 86, 0xffd166, 0.24, 3.6],    // Terrace table 4 candle
-      [720, 214, 360, 0xff4d8d, 0.16, 2.0],    // PREFİNAL PARTİSİ neon sign
-      [720, 272, 260, 0x38e8ff, 0.17, 4.2],    // Centerpiece DJ Stage
-      [116, 280, 150, 0x38e8ff, 0.19, 1.8],    // Photo Booth ring light
-      [389, 282, 130, 0xff4d8d, 0.18, 3.0],    // Jukebox
-      [58, 398, 160, 0xff4d8d, 0.22, 2.2],     // VIP neon floor lamp
-      [1308, 360, 240, 0xff4d8d, 0.17, 1.6],   // Neon Cocktail Bar
-      [1298, 502, 98, 0xffd166, 0.16, 2.2],    // Çorum Leblebi copper bowl glow
-      [1376, 618, 160, 0xff4d8d, 0.22, 2.5],   // Arcade neon floor lamp
-      [1220, 618, 220, 0x38e8ff, 0.14, 2.8],   // Arcade cabinets CRT glow
+      [LANDMARKS.saatKulesiX, 40, 148, 0xffd166, 0.25, 1.5],
+      [(LANDMARKS.bridgeStartX + LANDMARKS.bridgeEndX) / 2, 52, 240, 0xff4d8d, 0.14, 1.9],
+      [ROOM_WIDTH / 2, LANDMARKS.neonSignY, 360, 0xff4d8d, 0.16, 2.0],
     ];
+    for (const f of FURNITURE) {
+      if (!f.glow) continue;
+      glowDefs.push([
+        f.x + f.w / 2,
+        f.y + f.h / 2 + (f.glow.offsetY ?? 0),
+        f.glow.size,
+        f.glow.color,
+        f.glow.alpha,
+        f.glow.freq,
+      ]);
+    }
 
     glowDefs.forEach(([x, y, size, color, baseAlpha, freq], idx) => {
       const sp = new Sprite(this.glowTex);
@@ -457,8 +456,8 @@ export class LightingFX {
       this.nextLaserAt = t + 0.033;
       const lg = this.laserGfx;
       lg.clear();
-      const djX = 720;
-      const djY = 268;
+      const djX = LANDMARKS.djCenterX;
+      const djY = LANDMARKS.djLaserOriginY;
       const beamAlpha = boosted ? 0.24 : 0.085;
       for (let i = 0; i < 4; i++) {
         const baseSpan = (i - 1.5) * 136;
@@ -480,7 +479,7 @@ export class LightingFX {
       eq.clear();
       for (let i = 0; i < 26; i++) {
         const lvl = 3 + Math.floor((Math.sin(t * (boosted ? 18 : 9.2) + i * 0.6) * 0.5 + 0.5) * 18);
-        eq.rect(612 + i * 8.4, 290 - lvl, 6, lvl).fill(EQ_COLORS[i % EQ_COLORS.length]);
+        eq.rect(LANDMARKS.djEqLeftX + i * 8.4, LANDMARKS.djEqBaseY - lvl, 6, lvl).fill(EQ_COLORS[i % EQ_COLORS.length]);
       }
     }
 
@@ -506,8 +505,8 @@ export class LightingFX {
 
       // Subtle warm shimmer on Çorum Saat Kulesi clock face & finial beacon
       const clockPulse = 0.22 + 0.14 * Math.sin(t * 2.2);
-      vg.circle(636, 20, 7).fill({ color: 0xfff6cc, alpha: clockPulse });
-      vg.rect(635, 1, 3, 3).fill({ color: 0xff4d8d, alpha: 0.45 + 0.45 * Math.sin(t * 4.0) });
+      vg.circle(LANDMARKS.saatKulesiX, LANDMARKS.saatKulesiClockY, 7).fill({ color: 0xfff6cc, alpha: clockPulse });
+      vg.rect(LANDMARKS.saatKulesiX - 1, 1, 3, 3).fill({ color: 0xff4d8d, alpha: 0.45 + 0.45 * Math.sin(t * 4.0) });
 
       // Twinkling metropolitan skyline windows
       for (let i = 0; i < 22; i++) {
@@ -524,28 +523,30 @@ export class LightingFX {
         const wx = 30 + i * 50 + Math.sin(t * 1.6 + i * 1.9) * 5;
         const wy = 86 + (i % 4) * 4;
         const col =
-          wx > 1210 && wx < 1280
+          Math.abs(wx - LANDMARKS.moonX) < 36
             ? 0xffe382
-            : wx > 712 && wx < 1116
+            : wx > LANDMARKS.bridgeStartX && wx < LANDMARKS.bridgeEndX
               ? 0xff85c0
-              : wx > 605 && wx < 668
+              : Math.abs(wx - LANDMARKS.saatKulesiX) < 32
                 ? 0xffd166
                 : 0x38e8ff;
         const alpha = 0.25 + 0.35 * (Math.sin(t * 3 + i * 2.1) * 0.5 + 0.5);
         vg.rect(Math.round(wx), wy, 8, 1.5).fill({ color: col, alpha });
       }
 
-      // Animated RAINBOW DISCO-BALL shimmer on the Terrace Corner Snail (x=1395, y=180)
+      // Animated RAINBOW DISCO-BALL shimmer on the Terrace Corner Snail
       const sIdx = Math.floor(t * 6.5);
       const sColA = SNAIL_COLORS[sIdx % SNAIL_COLORS.length];
       const sColB = SNAIL_COLORS[(sIdx + 2) % SNAIL_COLORS.length];
-      vg.circle(1395, 181, 9 + Math.sin(t * 7) * 1.5).fill({ color: sColA, alpha: 0.26 });
-      vg.rect(1386, 178, 2, 2).fill({ color: sColA, alpha: 0.9 });
-      vg.rect(1389, 179, 2, 2).fill({ color: sColB, alpha: 0.9 });
+      const sgx = LANDMARKS.snailGlowX;
+      const sgy = LANDMARKS.snailGlowY;
+      vg.circle(sgx, sgy + 1, 9 + Math.sin(t * 7) * 1.5).fill({ color: sColA, alpha: 0.26 });
+      vg.rect(sgx - 9, sgy - 2, 2, 2).fill({ color: sColA, alpha: 0.9 });
+      vg.rect(sgx - 6, sgy - 1, 2, 2).fill({ color: sColB, alpha: 0.9 });
       for (let k = 0; k < 4; k++) {
         const ang = t * 3.8 + (k * Math.PI) / 2;
-        const sx = 1395 + Math.cos(ang) * 8;
-        const sy = 180 + Math.sin(ang) * 5;
+        const sx = sgx + Math.cos(ang) * 8;
+        const sy = sgy + Math.sin(ang) * 5;
         vg.rect(Math.round(sx), Math.round(sy), 2, 2).fill({
           color: SNAIL_COLORS[(sIdx + k) % SNAIL_COLORS.length],
           alpha: 0.85,
@@ -577,8 +578,8 @@ export class LightingFX {
         const droop = Math.round(Math.sin(((lx % 144) / 144) * Math.PI) * 5);
         const glow = 0.5 + 0.5 * Math.sin(t * 3.0 + i * 1.15);
         const col = BULB_COLORS[i % BULB_COLORS.length];
-        fl.rect(lx - 2, 107 + droop, 6, 6).fill({ color: col, alpha: glow * 0.25 });
-        fl.rect(lx, 109 + droop, 2, 2).fill({ color: col, alpha: 0.8 + glow * 0.2 });
+        fl.rect(lx - 2, LANDMARKS.fairyY - 1 + droop, 6, 6).fill({ color: col, alpha: glow * 0.25 });
+        fl.rect(lx, LANDMARKS.fairyY + 1 + droop, 2, 2).fill({ color: col, alpha: 0.8 + glow * 0.2 });
       }
     }
 

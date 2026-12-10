@@ -1,7 +1,7 @@
 import '../styles/main.css';
 import {
-  HELD_ITEMS,
-  HELD_ITEM_META,
+  ITEM_REGISTRY,
+  getItemByIndex,
   sanitizeStyle,
   type CharacterStyle,
 } from '../../shared/constants';
@@ -62,7 +62,7 @@ async function bootstrap() {
   let localPlayerId: number | null = null;
   let autoReconnecting = false;
   let trackIdx = 0;
-  let drinkToggle = 0;
+  const propCycleCounters = new Map<string, number>();
   let styleSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
   const initialStyle = saved.style ? sanitizeStyle(saved.style) : createRandomStyle();
@@ -131,47 +131,18 @@ async function bootstrap() {
 
   function handlePropAction(prop: FurnitureItem) {
     if (!joined || !prop.action) return;
-    const kind = prop.action.kind;
+    const { kind, items } = prop.action;
 
-    // 1. Grabbing a held item: sync ONLY the tiny 3-bit item index so everyone sees it in hand!
-    if (kind === 'grab_drink') {
-      const barDrinks = [1, 2, 6] as const; // 1=cocktail, 2=soda, 6=seytan_gulduren
-      const itemIdx = barDrinks[drinkToggle % barDrinks.length];
-      drinkToggle = (drinkToggle + 1) % barDrinks.length;
+    // 1. Declarative item pickup (zero hardcoded item indices or ternaries!)
+    if (kind === 'grab_item' && items && items.length > 0) {
+      const cursor = propCycleCounters.get(prop.id) ?? 0;
+      const itemId = items[cursor % items.length];
+      propCycleCounters.set(prop.id, cursor + 1);
+      const item = ITEM_REGISTRY[itemId];
       world.playLocalPropFX(kind, prop);
-      world.setLocalHeldItemOptimistic(itemIdx);
-      net.sendHoldItem(itemIdx);
-      const msg =
-        itemIdx === 1
-          ? '🍹 Neon kokteyl aldın!'
-          : itemIdx === 2
-            ? '🥤 Buzlu soda aldın!'
-            : '🍷 Şeytan Güldüren aldın!';
-      ui.showToast(msg);
-      return;
-    }
-
-    if (kind === 'grab_pizza') {
-      world.playLocalPropFX(kind, prop);
-      world.setLocalHeldItemOptimistic(3); // 3=pizza
-      net.sendHoldItem(3);
-      ui.showToast('🍕 Sıcacık bir dilim pizza kaptın!');
-      return;
-    }
-
-    if (kind === 'grab_leblebi') {
-      world.playLocalPropFX(kind, prop);
-      world.setLocalHeldItemOptimistic(5); // 5=leblebi
-      net.sendHoldItem(5);
-      ui.showToast('🥜 Taze kavrulmuş Çorum leblebisi kaptın!');
-      return;
-    }
-
-    if (kind === 'grab_glowstick') {
-      world.playLocalPropFX(kind, prop);
-      world.setLocalHeldItemOptimistic(4); // 4=glowstick
-      net.sendHoldItem(4);
-      ui.showToast('✨ Neon glowstick aldın, dans pistine!');
+      world.setLocalHeldItemOptimistic(item.index);
+      net.sendHoldItem(item.index);
+      ui.showToast(item.pickupToast);
       return;
     }
 
@@ -213,13 +184,12 @@ async function bootstrap() {
 
   function handleConsumeHeldItem() {
     if (!joined) return;
-    const itemIdx = world.getLocalHeldItem();
-    const key = HELD_ITEMS[itemIdx] ?? 'none';
-    if (key === 'none') return;
+    const item = getItemByIndex(world.getLocalHeldItem());
+    if (!item) return;
 
     // Client-side ONLY consume animation, particles, sound & toast!
-    world.playLocalConsumeFX(itemIdx);
-    ui.showToast(HELD_ITEM_META[key].toast);
+    world.playLocalConsumeFX(item.index);
+    ui.showToast(item.consumeToast);
 
     // Server only gets "item = 0" so others simply see the item disappear from your hand
     world.setLocalHeldItemOptimistic(0);
