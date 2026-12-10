@@ -10,6 +10,7 @@
     "dev:client": "vite",
     "build": "bun run assets && vite build",
     "typecheck": "tsc --noEmit",
+    "test": "bun test",
     "start": "bun run src/server/index.ts"
   },
   "dependencies": {
