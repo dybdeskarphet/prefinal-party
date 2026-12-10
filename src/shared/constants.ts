@@ -17,7 +17,7 @@ export const INTERACT_COOLDOWN_MS = 1800;
 export const STYLE_COOLDOWN_MS = 200;
 export const HOLD_COOLDOWN_MS = 450;
 export const BEAT_DROP_COOLDOWN_MS = 10_000;
-export const DISCONNECT_GRACE_MS = 6000;
+export const DISCONNECT_GRACE_MS = 25_000;
 export const MAX_EMOTES_PER_TICK = 14;
 export const MAX_INTERACTS_PER_TICK = 8;
 

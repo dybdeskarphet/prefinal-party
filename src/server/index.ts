@@ -127,7 +127,7 @@ const server = Bun.serve<WsData>({
 
   websocket: {
     maxPayloadLength: 2048,
-    idleTimeout: 60,
+    idleTimeout: 120,
     sendPings: true,
 
     message(ws, raw) {
@@ -139,6 +139,11 @@ const server = Bun.serve<WsData>({
         return;
       }
       if (!msg || typeof msg.t !== 'string') return;
+
+      if (msg.t === 'ping') {
+        ws.send('{"t":"pong"}');
+        return;
+      }
 
       if (msg.t === 'screen_hello') {
         room.handleScreenJoin(ws);

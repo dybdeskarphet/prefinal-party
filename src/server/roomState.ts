@@ -66,7 +66,12 @@ export class RoomState {
   private nextId = 1;
   private lastBeatDropAt = 0;
   private players = new Map<number, PlayerInternal>();
-  private tokens = new Map<string, number>(); // token -> playerId
+  private tokens = new Map<string, number>(); // active token -> playerId
+  // Remembers captcha-verified tokens even after idle/background disconnect so players resume seamlessly
+  private verifiedSessions = new Map<
+    string,
+    { x: number; y: number; dir: number; heldItem: number; style: CharacterStyle }
+  >();
 
   // Batched ("bounced") event buffers flushed every broadcast tick
   private pendingEmotes = new Map<number, EmoteId>();
@@ -96,10 +101,25 @@ export class RoomState {
     return out;
   }
 
-  private removePlayer(id: number) {
+  private removePlayer(id: number, forgetSession = false) {
     const p = this.players.get(id);
     if (!p) return;
     if (p.graceTimer) clearTimeout(p.graceTimer);
+    if (forgetSession) {
+      this.verifiedSessions.delete(p.token);
+    } else {
+      if (this.verifiedSessions.size > 1000) {
+        const oldest = this.verifiedSessions.keys().next().value;
+        if (oldest) this.verifiedSessions.delete(oldest);
+      }
+      this.verifiedSessions.set(p.token, {
+        x: p.x,
+        y: p.y,
+        dir: p.dir,
+        heldItem: p.heldItem,
+        style: p.style,
+      });
+    }
     this.players.delete(id);
     this.tokens.delete(p.token);
     this.pendingLeaves.push(id);
@@ -120,7 +140,7 @@ export class RoomState {
     const target = this.players.get(id);
     if (!target) return;
     const targetWs = target.ws;
-    this.removePlayer(id);
+    this.removePlayer(id, true);
     if (targetWs && targetWs.readyState === 1) {
       targetWs.unsubscribe(ROOM_TOPIC);
       targetWs.send(JSON.stringify({ t: 'kicked', reason: 'Ekran yöneticisi tarafından çıkarıldın.' }));
@@ -132,10 +152,13 @@ export class RoomState {
     ws: ServerWebSocket<WsData>,
     msg: { name?: unknown; captcha?: unknown; token?: unknown; style?: Partial<CharacterStyle> }
   ) {
-    const existingId = typeof msg.token === 'string' ? this.tokens.get(msg.token) : undefined;
-    const hasValidToken = existingId !== undefined && this.players.has(existingId);
+    const rawToken = typeof msg.token === 'string' && msg.token.length >= 16 ? msg.token : null;
+    const existingId = rawToken ? this.tokens.get(rawToken) : undefined;
+    const hasActiveToken = existingId !== undefined && this.players.has(existingId);
+    const savedSession = rawToken ? this.verifiedSessions.get(rawToken) : undefined;
+    const isVerified = hasActiveToken || Boolean(savedSession);
 
-    if (!hasValidToken && !isCaptchaValid(msg.captcha)) {
+    if (!isVerified && !isCaptchaValid(msg.captcha)) {
       ws.send(
         JSON.stringify({
           t: 'join_error',
@@ -152,8 +175,8 @@ export class RoomState {
       return;
     }
 
-    // Seamless reconnect with existing player
-    if (hasValidToken && existingId !== undefined) {
+    // Seamless reconnect with existing active player
+    if (hasActiveToken && existingId !== undefined) {
       const p = this.players.get(existingId)!;
       if (p.graceTimer) {
         clearTimeout(p.graceTimer);
@@ -199,8 +222,9 @@ export class RoomState {
     }
 
     const id = this.nextId++;
-    const spawn = pickSpawnPoint();
-    const token = crypto.randomBytes(18).toString('base64url');
+    const spawn = savedSession ? { x: savedSession.x, y: savedSession.y } : pickSpawnPoint();
+    const token = rawToken && savedSession ? rawToken : crypto.randomBytes(18).toString('base64url');
+    const style = sanitizeStyle(msg.style ?? savedSession?.style, id);
     const player: PlayerInternal = {
       id,
       token,
@@ -208,15 +232,15 @@ export class RoomState {
       name,
       x: spawn.x,
       y: spawn.y,
-      dir: 0,
+      dir: savedSession?.dir ?? 0,
       dx: 0,
       dy: 0,
       moving: false,
-      heldItem: 0,
+      heldItem: savedSession?.heldItem ?? 0,
       seatedPropId: null,
       seatedSlot: -1,
       dirty: true,
-      style: sanitizeStyle(msg.style, id),
+      style,
       lastEmoteAt: 0,
       lastInteractAt: 0,
       lastStyleAt: 0,
@@ -226,6 +250,13 @@ export class RoomState {
 
     this.players.set(id, player);
     this.tokens.set(token, id);
+    this.verifiedSessions.set(token, {
+      x: player.x,
+      y: player.y,
+      dir: player.dir,
+      heldItem: player.heldItem,
+      style: player.style,
+    });
     ws.data.role = 'player';
     ws.data.playerId = id;
     ws.subscribe(ROOM_TOPIC);

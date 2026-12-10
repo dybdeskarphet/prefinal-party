@@ -71,10 +71,11 @@ async function bootstrap() {
     onBinaryTick: (tick) => world.applyBinaryTick(tick),
     onJson: (msg) => {
       if (msg.t === 'join_error') {
-        if (autoReconnecting && msg.field === 'captcha') {
+        if ((autoReconnecting || joined) && msg.field === 'captcha') {
           autoReconnecting = false;
           sessionToken = null;
           joined = false;
+          net.stopReconnect();
           saveSession({ name: playerName, token: null, style: ui.style });
           ui.returnToGate('Oturum yenilendi, güvenlik sorusunu tekrar cevapla!');
           return;

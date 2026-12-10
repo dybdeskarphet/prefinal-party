@@ -25,6 +25,7 @@ export type ClientMessage =
   | { t: 'hold'; item: number } // 0=none, 1=cocktail, 2=soda, 3=pizza, 4=glowstick, 5=leblebi
   | { t: 'sit'; propId: string }
   | { t: 'beat' }
+  | { t: 'ping' }
   | { t: 'style'; style: Partial<CharacterStyle> };
 
 // --- Server -> Client JSON Control Messages ---
@@ -36,6 +37,7 @@ export type ServerJsonMessage =
   | { t: 'kicked'; reason: string }
   | { t: 'beat'; by: string }
   | { t: 'beat_cd'; remainMs: number }
+  | { t: 'pong' }
   | { t: 'ev'; j?: PlayerPublic[]; l?: number[]; m?: PlayerPublic[] };
 
 // --- Ultra-compact Binary Tick Packet (15 Hz hot path) ---
