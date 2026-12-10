@@ -22,13 +22,33 @@ const EN_SAFE_WORDS = [
   'title',
   'butt',
   'button',
-  'hello',
   'party',
 ];
 leoProfanity.remove(EN_SAFE_WORDS);
 
-// Safe Turkish words that could otherwise collide with short roots
-const TR_SAFE_WORDS = new Set([
+// Safe Turkish words checked BEFORE ı->i / ö->o / ü->u folding (protects "sık", "sıkı", "sıkış", "amin" without whitelisting "sik", "siki", "amın")
+const TR_SAFE_RAW = new Set([
+  'sık',
+  'sıkı',
+  'sıkıca',
+  'sıkış',
+  'sıkışık',
+  'sıkışma',
+  'sıkışmak',
+  'sıkıntı',
+  'sıkıntılı',
+  'sıkıldım',
+  'sıkıldık',
+  'sıkıcı',
+  'sıklet',
+  'sıklık',
+  'sıkma',
+  'sıkmak',
+  'amin',
+]);
+
+// Safe folded Turkish words (no collision with actual swears even when typed in ASCII)
+const TR_SAFE_FOLDED = new Set([
   'ama',
   'amac',
   'amaci',
@@ -36,6 +56,13 @@ const TR_SAFE_WORDS = new Set([
   'amca',
   'amcam',
   'amblem',
+  'amfi',
+  'ambulans',
+  'ampul',
+  'ambalaj',
+  'amerika',
+  'amiral',
+  'amip',
   'tamam',
   'tamamdir',
   'samimi',
@@ -57,12 +84,10 @@ const TR_SAFE_WORDS = new Set([
   'goturur',
   'gotursun',
   'goturuyoruz',
-  'sik',
-  'siki',
-  'sikis',
   'sikinti',
   'sikintili',
   'sikildim',
+  'sikildik',
   'sikici',
   'siklet',
   'pisman',
@@ -72,11 +97,27 @@ const TR_SAFE_WORDS = new Set([
   'malzeme',
   'normal',
   'maliyet',
+  'ebedi',
+  'ebediyen',
+  'goster',
+  'gosteri',
 ]);
 
-// Exact folded Turkish & English swear tokens (catches short slurs/abbreviations safely without false positives)
+// Raw Turkish-lowercase swears where dotless ı distinguishes swear from harmless word (e.g. "amın" vs "amin")
+const RAW_TR_SWEARS = new Set([
+  'amın',
+  'amı',
+  'amına',
+  'amını',
+  'amım',
+  'amıma',
+  'amından',
+  'amında',
+]);
+
+// Exact folded Turkish & English swear tokens
 const EXACT_SWEARS = new Set([
-  // Turkish abbreviations & exact forms
+  // Turkish abbreviations & exact/inflected forms
   'amk',
   'aq',
   'amq',
@@ -87,57 +128,125 @@ const EXACT_SWEARS = new Set([
   'sktr',
   'skm',
   'skym',
-  'got',
+  'skrm',
   'am',
+  'ami',
+  'amim',
+  'amina',
+  'amini',
+  'amima',
+  'aminda',
+  'amindan',
+  'amcik',
+  'amcigi',
+  'amciga',
+  'amcigini',
+  'amkodum',
+  'amkdum',
+  'aminakoyim',
+  'aminakoyayim',
+  'aminakoyum',
+  'amnakoyim',
+  'amnakoyayim',
+  'amkoyim',
+  'amkoyayim',
+  'got',
+  'gotu',
+  'gotun',
+  'gotune',
+  'gotunu',
+  'gotum',
+  'gotume',
+  'gotumu',
+  'gotunde',
+  'gotunden',
+  'gotveren',
+  'gotlek',
+  'gotoglan',
+  'gotoglani',
   'sik',
+  'siki',
+  'sikin',
+  'sikim',
+  'sikime',
+  'sikimi',
+  'sikine',
+  'sikini',
+  'siker',
+  'sikerim',
+  'sikeyim',
+  'sikiyim',
+  'sikem',
+  'sikti',
+  'siktim',
+  'siktin',
+  'siktir',
+  'siktirin',
+  'siktirgit',
+  'siktigim',
+  'siktigimin',
+  'sikik',
+  'sikis',
+  'sikismek',
+  'hassiktir',
+  'hasiktir',
   'pic',
+  'pici',
+  'picin',
+  'picini',
+  'pice',
+  'picler',
+  'piclik',
   'pust',
+  'pustu',
+  'pustlar',
+  'pustluk',
   'ibne',
+  'ibneyi',
+  'ibneye',
+  'ibnesi',
+  'ibneler',
+  'ibnelik',
   'kahpe',
   'kaltak',
   'surtuk',
   'fahise',
   'orospu',
+  'orosbu',
   'pezevenk',
   'yavsak',
   'yarrak',
+  'yarragi',
+  'yarragim',
+  'yarragini',
+  'yarragina',
   'yarak',
+  'yaragi',
+  'yaragim',
+  'dalyarak',
+  'dalyarrak',
   'tasak',
   'tassak',
   'dasak',
   'dassak',
-  'dalyarak',
   'serefsiz',
   'haysiyetsiz',
   'namussuz',
+  'gavat',
   'bok',
   'boktan',
-  'amcik',
-  'amina',
-  'amini',
-  'aminakoyim',
-  'aminakoyayim',
-  'amkdum',
-  'gotveren',
-  'gotlek',
-  'siktir',
-  'siktirgit',
-  'hassiktir',
-  'hasiktir',
-  'sikeyim',
-  'sikerim',
-  'sikiyim',
-  'sikim',
-  'sikti',
-  'siktigim',
-  'sikik',
-  'siker',
-  'sikis',
+  'boklu',
+  'sicayim',
+  'sicarim',
+  'sictim',
+  'ebeni',
   'anani',
   'bacini',
   'avradini',
   'kodum',
+  'kodumun',
   'kodugum',
+  'kodugumun',
   'sokuk',
   'sokayim',
   'koyayim',
@@ -173,7 +282,7 @@ const EXACT_SWEARS = new Set([
   'retarded',
 ]);
 
-// Longer Turkish/English roots (>=4 chars) that safely catch agglutinative suffixes (e.g. "orospuluk", "siktirin", "piçlik")
+// Longer Turkish/English roots (>=4 chars) that safely catch agglutinative suffixes
 const ROOT_PREFIXES = [
   'siktir',
   'sikeyim',
@@ -182,20 +291,29 @@ const ROOT_PREFIXES = [
   'siktig',
   'sikik',
   'sikim',
+  'sikis',
   'hassiktir',
   'hasiktir',
   'orospu',
+  'orosbu',
   'pezevenk',
   'yarrak',
+  'yarrag',
   'yarak',
   'dalyarak',
+  'dalyarrak',
   'amcik',
+  'amcig',
   'aminakoy',
+  'amnakoy',
   'amkoy',
   'gotveren',
   'gotlek',
+  'gotoglan',
   'yavsak',
   'serefsiz',
+  'haysiyetsiz',
+  'namussuz',
   'kahpe',
   'kaltak',
   'surtuk',
@@ -207,9 +325,13 @@ const ROOT_PREFIXES = [
   'pustluk',
   'tassak',
   'tasak',
+  'dassak',
+  'dasak',
   'boktan',
   'boklu',
   'gerizekali',
+  'kodugum',
+  'kodumun',
   'fuck',
   'motherfuck',
   'bullshit',
@@ -218,6 +340,41 @@ const ROOT_PREFIXES = [
   'nigger',
   'nigga',
   'faggot',
+];
+
+// Multi-word Turkish swear phrases (matched on folded consecutive words so both words get masked!)
+const MULTI_WORD_SWEARS: readonly (readonly [string, string])[] = [
+  ['ebenin', 'am'],
+  ['ebenin', 'ami'],
+  ['ebenin', 'amin'],
+  ['ebenin', 'amina'],
+  ['ebenin', 'amini'],
+  ['ebenin', 'amcigi'],
+  ['ebeni', 'sikeyim'],
+  ['ebeni', 'sikerim'],
+  ['ananin', 'am'],
+  ['ananin', 'ami'],
+  ['ananin', 'amin'],
+  ['ananin', 'amina'],
+  ['ananin', 'amini'],
+  ['ananin', 'amcigi'],
+  ['anani', 'sikeyim'],
+  ['anani', 'sikerim'],
+  ['bacinin', 'ami'],
+  ['bacinin', 'amina'],
+  ['bacinin', 'amini'],
+  ['avradinin', 'ami'],
+  ['avradinin', 'amina'],
+  ['orospu', 'cocugu'],
+  ['orospu', 'evladi'],
+  ['orosbu', 'cocugu'],
+  ['orosbu', 'evladi'],
+  ['amina', 'koyayim'],
+  ['amina', 'koyim'],
+  ['amina', 'koyum'],
+  ['amina', 'kodum'],
+  ['amina', 'kodugum'],
+  ['amk', 'cocugu'],
 ];
 
 const LEET_MAP: Record<string, string> = {
@@ -239,13 +396,33 @@ const LEET_MAP: Record<string, string> = {
   '!': 'i',
 };
 
+function rawTurkishLetters(raw: string): string {
+  const lower = raw.toLocaleLowerCase('tr-TR');
+  let out = '';
+  for (let i = 0; i < lower.length; i++) {
+    const ch = lower[i];
+    if (
+      (ch >= 'a' && ch <= 'z') ||
+      ch === 'ç' ||
+      ch === 'ğ' ||
+      ch === 'ı' ||
+      ch === 'ö' ||
+      ch === 'ş' ||
+      ch === 'ü'
+    ) {
+      out += ch;
+    }
+  }
+  return out;
+}
+
 function foldTurkishLeet(raw: string): string {
   const lower = raw.toLocaleLowerCase('tr-TR');
   let out = '';
   for (let i = 0; i < lower.length; i++) {
     const ch = lower[i];
     const mapped = LEET_MAP[ch] ?? ch;
-    if ((mapped >= 'a' && mapped <= 'z')) {
+    if (mapped >= 'a' && mapped <= 'z') {
       out += mapped;
     }
   }
@@ -271,12 +448,29 @@ function collapseRepeats(s: string, maxRun: number): string {
   return out;
 }
 
+function isSwearWord(rawCore: string, folded: string): boolean {
+  if (!folded || folded.length < 2) return false;
+
+  const rawLetters = rawTurkishLetters(rawCore);
+  const rawC2 = collapseRepeats(rawLetters, 2);
+  const rawC1 = collapseRepeats(rawLetters, 1);
+
+  if (TR_SAFE_RAW.has(rawLetters) || TR_SAFE_RAW.has(rawC2) || TR_SAFE_RAW.has(rawC1)) {
+    return false;
+  }
+  if (RAW_TR_SWEARS.has(rawLetters) || RAW_TR_SWEARS.has(rawC2) || RAW_TR_SWEARS.has(rawC1)) {
+    return true;
+  }
+
+  return isSwearFolded(folded);
+}
+
 function isSwearFolded(folded: string): boolean {
   if (!folded || folded.length < 2) return false;
   const c2 = collapseRepeats(folded, 2);
   const c1 = collapseRepeats(folded, 1);
 
-  if (TR_SAFE_WORDS.has(folded) || TR_SAFE_WORDS.has(c2) || TR_SAFE_WORDS.has(c1)) {
+  if (TR_SAFE_FOLDED.has(folded) || TR_SAFE_FOLDED.has(c2) || TR_SAFE_FOLDED.has(c1)) {
     return false;
   }
   if (EXACT_SWEARS.has(folded) || EXACT_SWEARS.has(c2) || EXACT_SWEARS.has(c1)) {
@@ -288,7 +482,6 @@ function isSwearFolded(folded: string): boolean {
       return true;
     }
   }
-  // Check English dictionary from leo-profanity on exact folded word
   if (folded.length >= 3 && (leoProfanity.check(folded) || leoProfanity.check(c2))) {
     return true;
   }
@@ -300,41 +493,47 @@ function maskToken(word: string): string {
   return '*'.repeat(len);
 }
 
+function splitOuterPunct(tok: string): { lead: string; core: string; trail: string } {
+  const match = tok.match(/^([^\p{L}\p{N}@$]*)(.*?)([^\p{L}\p{N}]*)$/u);
+  return {
+    lead: match ? match[1] : '',
+    core: match ? match[2] : tok,
+    trail: match ? match[3] : '',
+  };
+}
+
 /**
- * Censors Turkish & English swear words (including diacritic/leetspeak/repeated-letter/spaced-out bypasses)
- * while preserving normal Turkish/English words and punctuation.
+ * Censors Turkish & English swear words (including inflections, multi-word phrases,
+ * diacritic/leetspeak/repeated-letter/spaced-out bypasses) while preserving normal words.
  */
 export function censorText(input: string): string {
   if (!input) return '';
   const tokens = input.split(/(\s+)/);
 
-  // Pass 1: Detect spaced-out single-character bypasses like "a m k", "o ç", "f u c k", "s i k t i r"
   const wordIndices: number[] = [];
+  const wordParts: { lead: string; core: string; trail: string; folded: string; c1: string }[] = [];
   for (let i = 0; i < tokens.length; i++) {
-    if (tokens[i].trim().length > 0) wordIndices.push(i);
+    if (tokens[i].trim().length > 0) {
+      const parts = splitOuterPunct(tokens[i]);
+      const folded = foldTurkishLeet(parts.core);
+      wordIndices.push(i);
+      wordParts.push({ ...parts, folded, c1: collapseRepeats(folded, 1) });
+    }
   }
 
-  const censoredWordIdx = new Set<number>();
+  // Pass 1a: Spaced-out single-character bypasses like "a m k", "o ç", "f u c k", "s i k t i r"
+  const spacedCensored = new Set<number>();
   let wi = 0;
   while (wi < wordIndices.length) {
-    const tIdx = wordIndices[wi];
-    const folded = foldTurkishLeet(tokens[tIdx]);
-    if (folded.length === 1) {
+    if (wordParts[wi].folded.length === 1) {
       let end = wi;
-      let combined = folded;
-      while (end + 1 < wordIndices.length) {
-        const nextFolded = foldTurkishLeet(tokens[wordIndices[end + 1]]);
-        if (nextFolded.length === 1) {
-          combined += nextFolded;
-          end++;
-        } else {
-          break;
-        }
+      let combined = wordParts[wi].folded;
+      while (end + 1 < wordIndices.length && wordParts[end + 1].folded.length === 1) {
+        combined += wordParts[end + 1].folded;
+        end++;
       }
       if (end > wi && isSwearFolded(combined)) {
-        for (let k = wi; k <= end; k++) {
-          censoredWordIdx.add(wordIndices[k]);
-        }
+        for (let k = wi; k <= end; k++) spacedCensored.add(wordIndices[k]);
       }
       wi = end + 1;
     } else {
@@ -342,25 +541,33 @@ export function censorText(input: string): string {
     }
   }
 
-  // Pass 2: Check each individual word token (preserving leading/trailing punctuation like "amk!" -> "***!")
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    if (!tok || /^\s+$/.test(tok)) continue;
-    if (censoredWordIdx.has(i)) {
-      tokens[i] = '*';
+  // Pass 1b: Multi-word swear phrases like "ebenin amı", "ananın amı", "orospu çocuğu", "amına koyayım"
+  const phraseCensored = new Set<number>();
+  for (let i = 0; i + 1 < wordIndices.length; i++) {
+    const a = wordParts[i];
+    const b = wordParts[i + 1];
+    for (let p = 0; p < MULTI_WORD_SWEARS.length; p++) {
+      const [first, second] = MULTI_WORD_SWEARS[p];
+      const matchA = a.folded === first || a.c1 === first;
+      const matchB = b.folded === second || b.c1 === second || b.folded.startsWith(second);
+      if (matchA && matchB) {
+        phraseCensored.add(wordIndices[i]);
+        phraseCensored.add(wordIndices[i + 1]);
+        break;
+      }
+    }
+  }
+
+  // Pass 2: Individual word tokens (preserving outer punctuation like "amk!" -> "***!")
+  for (let j = 0; j < wordIndices.length; j++) {
+    const tIdx = wordIndices[j];
+    const { lead, core, trail, folded } = wordParts[j];
+    if (spacedCensored.has(tIdx)) {
+      tokens[tIdx] = '*';
       continue;
     }
-
-    // Separate outer punctuation while keeping internal punctuation (so "o.ç." or "s.i.k.t.i.r" gets folded!)
-    // Allow leading @/$ for leetspeak ("@mk", "$iktir"), but strip trailing ! ? . , etc. cleanly!
-    const match = tok.match(/^([^\p{L}\p{N}@$]*)(.*?)([^\p{L}\p{N}]*)$/u);
-    const lead = match ? match[1] : '';
-    const core = match ? match[2] : tok;
-    const trail = match ? match[3] : '';
-    const folded = foldTurkishLeet(core);
-
-    if (isSwearFolded(folded)) {
-      tokens[i] = `${lead}${maskToken(core)}${trail}`;
+    if (phraseCensored.has(tIdx) || isSwearWord(core, folded)) {
+      tokens[tIdx] = `${lead}${maskToken(core)}${trail}`;
     }
   }
 
