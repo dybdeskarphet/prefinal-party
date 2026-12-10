@@ -1,4 +1,4 @@
-import { BitmapText, Container, Sprite, Texture } from 'pixi.js';
+import { BitmapText, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { CharacterActor } from './CharacterActor';
 import type { SpriteAtlas } from './SpriteAtlas';
 
@@ -15,19 +15,23 @@ interface FloatingEmote {
 interface FloatingBubble {
   root: Container;
   playerId: number;
+  offsetY: number;
   x: number;
   y: number;
   startAt: number;
   dur: number;
+  driftUp: number;
 }
 
 /**
- * Manages in-world floating emotes, interaction icons, and speaker chat bubbles.
+ * Manages in-world floating emotes, interaction icons, chat bubbles,
+ * and distinct RPG-style italic action/status badges (*... yapar*).
  */
 export class FloatingOverlays {
   readonly layer = new Container();
   private emotes: FloatingEmote[] = [];
   private bubbles = new Map<number, FloatingBubble>();
+  private statuses = new Map<number, FloatingBubble>();
 
   spawnEmote(atlas: SpriteAtlas, actor: CharacterActor, emoteId: string, startAt: number) {
     if (this.emotes.length > 64) {
@@ -67,13 +71,9 @@ export class FloatingOverlays {
     });
   }
 
+  // Normal player speech bubble (bright cyan speech frame)
   showChatBubble(actor: CharacterActor, text: string, nowSec: number) {
-    const prev = this.bubbles.get(actor.id);
-    if (prev) {
-      this.layer.removeChild(prev.root);
-      prev.root.destroy({ children: true });
-      this.bubbles.delete(actor.id);
-    }
+    this.clearEntry(this.bubbles, actor.id);
 
     const short = text.length > 36 ? `${text.slice(0, 35)}…` : text;
     const root = new Container();
@@ -116,20 +116,62 @@ export class FloatingOverlays {
     this.bubbles.set(actor.id, {
       root,
       playerId: actor.id,
+      offsetY: -66,
       x: actor.rx,
       y: actor.ry - 66,
       startAt: nowSec,
       dur: 4.5,
+      driftUp: 0,
     });
   }
 
+  // Distinct RPG-style action/status pill (*... içer*, *... oynar*) — softer translucent rounded capsule, italic muted text
+  showActionStatus(actor: CharacterActor, text: string, nowSec: number) {
+    this.clearEntry(this.statuses, actor.id);
+
+    const short = text.length > 34 ? `${text.slice(0, 33)}…` : text;
+    const root = new Container();
+    const label = new BitmapText({
+      text: short,
+      style: {
+        fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
+        fontSize: 8.5,
+        fontStyle: 'italic',
+        fill: 0xffffff,
+      },
+      resolution: 2,
+    });
+    label.anchor.set(0.5, 0.5);
+    label.tint = 0xd9cee8;
+
+    const padW = Math.min(188, Math.ceil(label.width) + 14);
+    const padH = 14;
+    const pill = new Graphics();
+    pill
+      .roundRect(-padW / 2, -padH / 2, padW, padH, 7)
+      .fill({ color: 0x0b0714, alpha: 0.72 })
+      .stroke({ color: 0xa692bd, width: 1, alpha: 0.55 });
+
+    root.addChild(pill);
+    root.addChild(label);
+    root.position.set(Math.round(actor.rx), Math.round(actor.ry - 58));
+    this.layer.addChild(root);
+
+    this.statuses.set(actor.id, {
+      root,
+      playerId: actor.id,
+      offsetY: -58,
+      x: actor.rx,
+      y: actor.ry - 58,
+      startAt: nowSec,
+      dur: 2.7,
+      driftUp: 8,
+    });
+  }
+
+  // World-anchored announcement pill (used e.g. above Manifest Girls stage)
   showWorldBubble(key: number, x: number, y: number, text: string, nowSec: number, borderTint = 0xff4d8d) {
-    const prev = this.bubbles.get(key);
-    if (prev) {
-      this.layer.removeChild(prev.root);
-      prev.root.destroy({ children: true });
-      this.bubbles.delete(key);
-    }
+    this.clearEntry(this.bubbles, key);
 
     const root = new Container();
     const label = new BitmapText({
@@ -145,25 +187,15 @@ export class FloatingOverlays {
     label.anchor.set(0.5, 0.5);
     label.tint = 0xfff6cc;
 
-    const padW = Math.min(280, Math.ceil(label.width) + 14);
+    const padW = Math.min(280, Math.ceil(label.width) + 16);
     const padH = 17;
+    const box = new Graphics();
+    box
+      .roundRect(-padW / 2, -padH / 2, padW, padH, 5)
+      .fill({ color: 0x240b33, alpha: 0.94 })
+      .stroke({ color: borderTint, width: 1.5, alpha: 0.95 });
 
-    const border = new Sprite(Texture.WHITE);
-    border.anchor.set(0.5, 0.5);
-    border.width = padW + 2;
-    border.height = padH + 2;
-    border.tint = borderTint;
-    border.alpha = 0.95;
-
-    const bg = new Sprite(Texture.WHITE);
-    bg.anchor.set(0.5, 0.5);
-    bg.width = padW;
-    bg.height = padH;
-    bg.tint = 0x240b33;
-    bg.alpha = 0.95;
-
-    root.addChild(border);
-    root.addChild(bg);
+    root.addChild(box);
     root.addChild(label);
     root.position.set(Math.round(x), Math.round(y));
     this.layer.addChild(root);
@@ -171,11 +203,39 @@ export class FloatingOverlays {
     this.bubbles.set(key, {
       root,
       playerId: key,
+      offsetY: 0,
       x,
       y,
       startAt: nowSec,
       dur: 4.2,
+      driftUp: 0,
     });
+  }
+
+  private clearEntry(map: Map<number, FloatingBubble>, key: number) {
+    const prev = map.get(key);
+    if (!prev) return;
+    this.layer.removeChild(prev.root);
+    prev.root.destroy({ children: true });
+    map.delete(key);
+  }
+
+  private updateMap(map: Map<number, FloatingBubble>, t: number, actors: ReadonlyMap<number, CharacterActor>) {
+    for (const [pid, b] of map) {
+      const age = t - b.startAt;
+      if (age >= b.dur) {
+        this.layer.removeChild(b.root);
+        b.root.destroy({ children: true });
+        map.delete(pid);
+        continue;
+      }
+      const prog = age / b.dur;
+      const owner = pid >= 0 ? actors.get(pid) : null;
+      const bx = owner ? owner.rx : b.x;
+      const by = (owner ? owner.ry + b.offsetY : b.y) - b.driftUp * prog;
+      b.root.position.set(Math.round(bx), Math.round(by));
+      b.root.alpha = prog < 0.08 ? prog / 0.08 : prog > 0.78 ? (1 - prog) / 0.22 : 1;
+    }
   }
 
   update(t: number, actors: ReadonlyMap<number, CharacterActor>) {
@@ -203,20 +263,7 @@ export class FloatingOverlays {
       em.sprite.scale.set(pop);
     }
 
-    for (const [pid, b] of this.bubbles) {
-      const age = t - b.startAt;
-      if (age >= b.dur) {
-        this.layer.removeChild(b.root);
-        b.root.destroy({ children: true });
-        this.bubbles.delete(pid);
-        continue;
-      }
-      const owner = actors.get(pid);
-      const bx = owner ? owner.rx : b.x;
-      const by = owner ? owner.ry - 66 : b.y;
-      b.root.position.set(Math.round(bx), Math.round(by));
-      const prog = age / b.dur;
-      b.root.alpha = prog < 0.08 ? prog / 0.08 : prog > 0.82 ? (1 - prog) / 0.18 : 1;
-    }
+    this.updateMap(this.bubbles, t, actors);
+    this.updateMap(this.statuses, t, actors);
   }
 }

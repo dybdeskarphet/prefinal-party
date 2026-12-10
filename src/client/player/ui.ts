@@ -177,7 +177,7 @@ export class PlayerUI {
       }
       const now = Date.now();
       if (now - this.lastChatAt < 1400) {
-        this.showToast('⏳ Çok hızlı yazıyorsun, 1 sn bekle!');
+        this.showToast('Çok hızlı yazıyorsun, 1 sn bekle');
         return;
       }
       this.lastChatAt = now;
@@ -285,6 +285,7 @@ export class PlayerUI {
 
   showToast(text: string) {
     this.localToast.textContent = text;
+    this.localToast.classList.toggle('status-action', text.startsWith('*') && text.endsWith('*'));
     this.localToast.classList.remove('hidden');
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => {

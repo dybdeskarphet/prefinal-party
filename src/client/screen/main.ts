@@ -64,20 +64,20 @@ async function bootstrap() {
         world.applyControlEvent(msg);
       } else if (msg.t === 'beat') {
         world.triggerGlobalBeatDrop();
-        showScreenToast(`💖 ${msg.by} BEAT DROP PATLATTI! 🎧`);
+        showScreenToast(`*${msg.by} beat drop atar*`);
       } else if (msg.t === 'confetti') {
         world.triggerGlobalConfetti(msg.x, msg.y);
-        showScreenToast(`🎊 ${msg.by} konfeti patlattı!`);
+        showScreenToast(`*${msg.by} konfeti patlatır*`);
       } else if (msg.t === 'disco') {
         world.setDiscoTheme(msg.theme, true);
-        showScreenToast(`🪩 ${msg.by} pist temasını değiştirdi: ${DISCO_THEME_NAMES[msg.theme] ?? 'Neon Club'}`);
+        showScreenToast(`*${msg.by} ışıkları değiştirir (${DISCO_THEME_NAMES[msg.theme] ?? 'Neon Club'})*`);
       } else if (msg.t === 'karaoke') {
         world.triggerGlobalKaraoke(msg.id);
-        showScreenToast(`🎤 ${msg.by} karaoke sahnesinde!`);
+        showScreenToast(`*${msg.by} karaoke söyler*`);
       } else if (msg.t === 'prop_fx') {
         world.triggerSyncedPropFX(msg.id, msg.propId, msg.kind, msg.note, msg.extra ?? 0);
         if (msg.kind === 'manifest_snap') {
-          showScreenToast('🫰 MANIFEST: SANA ALKIŞ YOK ANCA FINGER SNAP!');
+          showScreenToast('MANIFEST: SANA ALKIŞ YOK ANCA FINGER SNAP!');
         }
       } else if (msg.t === 'board') {
         boardNotes = msg.notes;

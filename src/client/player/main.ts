@@ -101,53 +101,52 @@ async function bootstrap() {
 
       if (msg.t === 'beat') {
         world.triggerGlobalBeatDrop();
-        ui.showToast(`💖 ${msg.by} BEAT DROP PATLATTI! 🎧`);
+        ui.showToast(`*${msg.by} beat drop atar*`);
         return;
       }
 
       if (msg.t === 'beat_cd') {
         const sec = Math.max(1, Math.ceil(msg.remainMs / 1000));
-        ui.showToast(`⏳ Beat Drop için ${sec} sn bekle!`);
+        ui.showToast(`Beat Drop için ${sec} sn bekle`);
         return;
       }
 
       if (msg.t === 'confetti') {
         world.triggerGlobalConfetti(msg.x, msg.y);
-        ui.showToast(`🎊 ${msg.by} konfeti patlattı!`);
+        ui.showToast(`*${msg.by} konfeti patlatır*`);
         return;
       }
 
       if (msg.t === 'confetti_cd') {
         const sec = Math.max(1, Math.ceil(msg.remainMs / 1000));
-        ui.showToast(`⏳ Konfeti için ${sec} sn bekle!`);
+        ui.showToast(`Konfeti için ${sec} sn bekle`);
         return;
       }
 
       if (msg.t === 'disco') {
         world.setDiscoTheme(msg.theme, true);
         const themeName = DISCO_THEME_NAMES[msg.theme] ?? 'Neon Club';
-        ui.showToast(`🪩 ${msg.by} pisti "${themeName}" moduna aldı!`);
+        ui.showToast(`*${msg.by} ışıkları değiştirir (${themeName})*`);
         return;
       }
 
       if (msg.t === 'karaoke') {
         world.triggerGlobalKaraoke(msg.id);
-        ui.showToast(`🎤 ${msg.by} karaoke sahnesinde!`);
+        ui.showToast(`*${msg.by} karaoke söyler*`);
         return;
       }
 
       if (msg.t === 'prop_fx') {
         world.triggerSyncedPropFX(msg.id, msg.propId, msg.kind, msg.note, msg.extra ?? 0);
-        if (msg.id === localPlayerId) {
-          if (msg.kind === 'enlighten_snail') ui.showEnlightenmentPopup();
-          else if (msg.note) ui.showToast(msg.note);
+        if (msg.id === localPlayerId && msg.kind === 'enlighten_snail') {
+          ui.showEnlightenmentPopup();
         }
         return;
       }
 
       if (msg.t === 'prop_fx_cd') {
         const sec = Math.max(1, Math.ceil(msg.remainMs / 1000));
-        ui.showToast(`⏳ Biraz bekle (${sec} sn)`);
+        ui.showToast(`Biraz bekle (${sec} sn)`);
         return;
       }
 
@@ -185,8 +184,8 @@ async function bootstrap() {
       const item = ITEM_REGISTRY[itemId];
       world.playLocalPropFX(kind, prop);
       world.setLocalHeldItemOptimistic(item.index);
+      world.showLocalActionStatus(item.pickupToast);
       net.sendHoldItem(item.index);
-      ui.showToast(item.pickupToast);
       return;
     }
 
@@ -194,11 +193,11 @@ async function bootstrap() {
     if (kind === 'sit' && prop.seats && prop.seats.length > 0) {
       const ok = world.sitLocalOptimistic(prop);
       if (!ok) {
-        ui.showToast('🛋️ Bu koltuk tamamen dolu!');
+        ui.showToast('Bu koltuk dolu');
         return;
       }
       net.sendSit(prop.id);
-      ui.showToast('🪑 Oturdun! Kalkmak için hareket et.');
+      world.showLocalActionStatus('*oturur*');
       return;
     }
 
@@ -234,7 +233,7 @@ async function bootstrap() {
     if (!item) return;
 
     world.playLocalConsumeFX(item.index);
-    ui.showToast(item.consumeToast);
+    world.showLocalActionStatus(item.consumeToast);
     world.setLocalHeldItemOptimistic(0);
     net.sendHoldItem(0);
   }
@@ -283,7 +282,7 @@ async function bootstrap() {
     onBoardPost: (text) => {
       if (!joined) return;
       net.sendBoardPost(text);
-      ui.showToast('🎄 Dilek kağıdın yılbaşı ağacına asıldı!');
+      world.showLocalActionStatus('*dilek asar*');
     },
   });
 

@@ -341,6 +341,6 @@ describe('server end-to-end integration', () => {
     const snapMsg = JSON.parse(published.at(-1)!) as { t: string; kind: string; note: string };
     expect(snapMsg.t).toBe('prop_fx');
     expect(snapMsg.kind).toBe('manifest_snap');
-    expect(snapMsg.note).toBe('🫰 SANA ALKIŞ YOK ANCA FINGER SNAP!');
+    expect(snapMsg.note).toBe('SANA ALKIŞ YOK ANCA FINGER SNAP!');
   });
 });

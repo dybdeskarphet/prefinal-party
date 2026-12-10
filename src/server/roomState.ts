@@ -81,50 +81,10 @@ interface PlayerInternal {
 
 const validEmotes = new Set<string>(EMOTE_IDS);
 
-const JUKEBOX_TRACKS = [
-  '♪ İyi Bir EM (Synthwave Remix)',
-  '♪ Prefinal Lo-Fi Beats',
-  '♪ Sabaha Kadar Neon Groove',
-  '♪ Midnight Pixel Club',
-] as const;
-
-const VISTA_QUOTES = [
-  '🕰️ Saat Kulesi ve ışıklı köprü gece manzarası efsane!',
-  '🌠 Yıldız kaydı! Finalden AA dileği tutuldu!',
-  '🌙 Teras esintisi ve şehir ışıkları iyi geldi...',
-] as const;
-
-const TAVLA_QUOTES = [
-  '🎲 Düşeş! (6-6) Masayı süpürdü!',
-  '🎲 Hepyek! (1-1) Sağlık olsun...',
-  '🀄 Okey attı! Taşlar havada uçuştu!',
-  '🎲 Kapı aldı, rakip kırıldı!',
-] as const;
-
-const DART_QUOTES = [
-  '🎯 BULLSEYE! Tam 50 puan!',
-  '🎯 Triple 20! 60 puan geldi!',
-  '🎯 180! Profesyonel atış!',
-  '🎯 Kenardan sıyırdı ama stil 10/10!',
-] as const;
-
-const POOL_QUOTES = [
-  '🎱 8 Numara köşe cebine girdi!',
-  '🎱 Müthiş bant vuruşu!',
-  '🎱 Çift top birden girdi!',
-] as const;
-
-const FOOSBALL_QUOTES = [
-  "⚽ GOOOL! 90'a takıldı!",
-  '⚽ Kaleci kurtardı, kontratak!',
-  '⚽ Fırfır yasak ama efsane gol!',
-] as const;
-
-const GIFT_QUOTES = [
-  '🎁 2026 yılı bol şans ve AA getirsin!',
-  '🎁 Sürpriz kutudan neon ışıltı fırladı!',
-  '🎁 Yeni yıl hediyesi açıldı — mutlu yıllar!',
-] as const;
+const TAVLA_ACTIONS = ['*zar atar*', '*tavla oynar*', '*okey atar*'] as const;
+const DART_ACTIONS = ['*dart atar*', '*hedefe dart atar*'] as const;
+const POOL_ACTIONS = ['*bilardo oynar*', '*ıstakayla vurur*'] as const;
+const FOOSBALL_ACTIONS = ['*langırt oynar*', '*gol atar*'] as const;
 
 const GACHA_COMMON_POOL: readonly HoldableItemId[] = [
   'cocktail',
@@ -682,34 +642,33 @@ export class RoomState {
       p.heldItem = item.index;
       p.dirty = true;
       extra = isRare ? 1 : 0;
-      note = isRare ? item.pickupToast : `🎰 Sürpriz: ${item.icon} ${item.name} çıktı!`;
+      note = item.pickupToast;
     } else if (kind === 'play_jukebox') {
-      extra = this.jukeboxTrackIdx % JUKEBOX_TRACKS.length;
-      note = JUKEBOX_TRACKS[extra];
+      extra = this.jukeboxTrackIdx % 4;
+      note = '*şarkı değiştirir*';
       this.jukeboxTrackIdx += 1;
     } else if (kind === 'play_arcade') {
-      const score = 1200 + Math.floor(Math.random() * 880) * 10;
-      note = `🕹️ YENİ REKOR: ${score} PUAN!`;
+      note = '*arcade oynar*';
     } else if (kind === 'take_photo' || kind === 'photo_arch') {
-      note = kind === 'photo_arch' ? '📸 Neon kemerde efsane kare!' : '📸 Polaroid flaş patladı!';
+      note = '*fotoğraf çeker*';
     } else if (kind === 'warm_firepit') {
-      note = '🔥 Teras ateşi harlandı!';
+      note = '*ateşte ısınır*';
     } else if (kind === 'play_tavla') {
-      note = pickRandom(TAVLA_QUOTES);
+      note = pickRandom(TAVLA_ACTIONS);
     } else if (kind === 'play_darts') {
-      note = pickRandom(DART_QUOTES);
+      note = pickRandom(DART_ACTIONS);
     } else if (kind === 'play_pool') {
-      note = pickRandom(POOL_QUOTES);
+      note = pickRandom(POOL_ACTIONS);
     } else if (kind === 'play_foosball') {
-      note = pickRandom(FOOSBALL_QUOTES);
+      note = pickRandom(FOOSBALL_ACTIONS);
     } else if (kind === 'gift_box') {
-      note = pickRandom(GIFT_QUOTES);
+      note = '*hediyeye bakar*';
     } else if (kind === 'admire_view') {
-      note = pickRandom(VISTA_QUOTES);
+      note = '*manzarayı izler*';
     } else if (kind === 'enlighten_snail') {
-      note = '✨ Parazitlerinden arındı!';
+      note = '*parazitlerinden arınır*';
     } else if (kind === 'manifest_snap') {
-      note = '🫰 SANA ALKIŞ YOK ANCA FINGER SNAP!';
+      note = 'SANA ALKIŞ YOK ANCA FINGER SNAP!';
     } else {
       return;
     }

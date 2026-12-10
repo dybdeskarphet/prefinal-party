@@ -240,6 +240,7 @@ export class PixiWorld {
       actor.hopUntil = Math.max(actor.hopUntil, this.elapsed + 0.55);
       this.lighting.triggerKaraokeSpotlight(actor.rx, actor.ry, this.elapsed);
       this.overlays.spawnEmote(this.atlas, actor, 'music', this.elapsed);
+      this.overlays.showActionStatus(actor, '*karaoke söyler*', this.elapsed);
     }
   }
 
@@ -294,7 +295,7 @@ export class PixiWorld {
         -100,
         cx,
         (prop ? prop.y : cy) - 10,
-        note || '🫰 SANA ALKIŞ YOK ANCA FINGER SNAP!',
+        note || 'SANA ALKIŞ YOK ANCA FINGER SNAP!',
         this.elapsed,
         0xff4d8d
       );
@@ -310,8 +311,14 @@ export class PixiWorld {
     }
 
     if (actor && note && kind !== 'enlighten_snail') {
-      this.overlays.showChatBubble(actor, note, this.elapsed);
+      this.overlays.showActionStatus(actor, note, this.elapsed);
     }
+  }
+
+  showLocalActionStatus(text: string) {
+    if (this.localId == null) return;
+    const me = this.actors.get(this.localId);
+    if (me) this.overlays.showActionStatus(me, text, this.elapsed);
   }
 
   playLocalPropFX(kind: PropActionKind, prop: FurnitureItem) {
