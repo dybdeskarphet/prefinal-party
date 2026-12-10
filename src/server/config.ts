@@ -10,9 +10,8 @@ export const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://localhost:3000').tr
 export const SCREEN_PASSWORD = process.env.SCREEN_PASSWORD || 'change-me-before-party';
 export const SESSION_SECRET = crypto.randomBytes(32);
 
-if (!process.env.SCREEN_PASSWORD || process.env.SCREEN_PASSWORD === 'change-me-before-party') {
-  console.warn('[warn] Using default SCREEN_PASSWORD. Set SCREEN_PASSWORD in .env before the party!');
-}
+export const IS_DEFAULT_SCREEN_PASSWORD =
+  !process.env.SCREEN_PASSWORD || process.env.SCREEN_PASSWORD === 'change-me-before-party';
 
 export const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

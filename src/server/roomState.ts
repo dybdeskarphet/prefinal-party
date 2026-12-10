@@ -22,6 +22,7 @@ import {
   type EmoteId,
   type PlayerPublic,
 } from '../shared/constants';
+import { getItemByIndex } from '../shared/items';
 import { LANDMARKS, findFurnitureById, pickBestSeat, pickSpawnPoint, stepPlayerMovement } from '../shared/roomMap';
 import {
   encodeBinaryTick,
@@ -30,6 +31,7 @@ import {
   type MovedEntry,
 } from '../shared/protocol';
 import { isCaptchaValid, sanitizeName } from './auth';
+import { gameLog } from './logger';
 import { censorText } from './profanity';
 
 export const ROOM_TOPIC = 'room';
@@ -127,10 +129,14 @@ export class RoomState {
     this.players.delete(id);
     this.tokens.delete(p.token);
     this.pendingLeaves.push(id);
+    if (!forgetSession) {
+      gameLog.log('LEAVE', `#${p.id} ${p.name} left the room [online=${this.players.size}]`);
+    }
   }
 
   handleScreenJoin(ws: ServerWebSocket<WsData>) {
     if (!ws.data.screenAuthed) {
+      gameLog.log('WARN', 'Rejected unauthorized projector WS connection');
       ws.send(JSON.stringify({ t: 'auth_error', error: 'Unauthorized' }));
       ws.close(4001, 'Unauthorized');
       return;
@@ -138,13 +144,16 @@ export class RoomState {
     ws.data.role = 'screen';
     ws.subscribe(ROOM_TOPIC);
     ws.send(JSON.stringify({ t: 'snapshot', players: this.getSnapshot() }));
+    gameLog.log('SCREEN', `Projector connected [online=${this.players.size}]`);
   }
 
   handleKick(id: number) {
     const target = this.players.get(id);
     if (!target) return;
+    const targetName = target.name;
     const targetWs = target.ws;
     this.removePlayer(id, true);
+    gameLog.log('KICK', `#${id} ${targetName} was kicked by projector admin [online=${this.players.size}]`);
     if (targetWs && targetWs.readyState === 1) {
       targetWs.unsubscribe(ROOM_TOPIC);
       targetWs.send(JSON.stringify({ t: 'kicked', reason: 'Ekran yöneticisi tarafından çıkarıldın.' }));
@@ -163,6 +172,7 @@ export class RoomState {
     const isVerified = hasActiveToken || Boolean(savedSession);
 
     if (!isVerified && !isCaptchaValid(msg.captcha)) {
+      gameLog.log('WARN', `Join rejected (bad captcha) for "${sanitizeName(msg.name) || 'anonymous'}"`);
       ws.send(
         JSON.stringify({
           t: 'join_error',
@@ -211,10 +221,12 @@ export class RoomState {
           players: this.getSnapshot(),
         })
       );
+      gameLog.log('JOIN', `#${p.id} ${p.name} resumed active session [online=${this.players.size}]`);
       return;
     }
 
     if (this.players.size >= MAX_PLAYERS) {
+      gameLog.log('WARN', `Join rejected (room full: ${this.players.size}/${MAX_PLAYERS}) for "${name}"`);
       ws.send(
         JSON.stringify({
           t: 'join_error',
@@ -276,6 +288,11 @@ export class RoomState {
         players: this.getSnapshot(),
       })
     );
+    const joinKind = savedSession ? 'reconnected' : 'joined';
+    gameLog.log(
+      'JOIN',
+      `#${id} ${name} ${joinKind} at (${Math.round(player.x)}, ${Math.round(player.y)}) [online=${this.players.size}]`
+    );
   }
 
   handleInput(playerId: number, dxRaw: unknown, dyRaw: unknown) {
@@ -284,6 +301,7 @@ export class RoomState {
     const dx = Math.max(-1, Math.min(1, Math.round(Number(dxRaw) || 0)));
     const dy = Math.max(-1, Math.min(1, Math.round(Number(dyRaw) || 0)));
     if ((dx !== 0 || dy !== 0) && p.seatedPropId) {
+      const prevProp = p.seatedPropId;
       const seatProp = findFurnitureById(p.seatedPropId);
       const seat = seatProp?.seats?.[p.seatedSlot] ?? seatProp?.seats?.[0];
       p.seatedPropId = null;
@@ -293,6 +311,7 @@ export class RoomState {
         p.y = seat.standY;
         p.dirty = true;
       }
+      gameLog.log('SIT', `#${p.id} ${p.name} stood up from ${prevProp}`);
     }
     p.dx = dx;
     p.dy = dy;
@@ -330,6 +349,7 @@ export class RoomState {
     p.seatedPropId = prop.id;
     p.seatedSlot = chosen.seatIndex;
     p.dirty = true;
+    gameLog.log('SIT', `#${p.id} ${p.name} sat on ${prop.id} (slot ${chosen.seatIndex + 1})`);
   }
 
   handleEmote(playerId: number, emoteRaw: unknown) {
@@ -340,6 +360,7 @@ export class RoomState {
     p.lastEmoteAt = now;
     if (this.pendingEmotes.size < MAX_EMOTES_PER_TICK || this.pendingEmotes.has(p.id)) {
       this.pendingEmotes.set(p.id, emoteRaw as EmoteId);
+      gameLog.log('EMOTE', `#${p.id} ${p.name} -> ${emoteRaw}`);
     }
   }
 
@@ -378,6 +399,7 @@ export class RoomState {
     if (this.pendingInteractions.size < MAX_INTERACTS_PER_TICK && !this.pendingInteractions.has(pairKey)) {
       const kind = INTERACT_KINDS[(p.id + target.id + Math.floor(now / 1000)) % INTERACT_KINDS.length];
       this.pendingInteractions.set(pairKey, { fromId: p.id, toId: target.id, kind });
+      gameLog.log('INTERACT', `#${p.id} ${p.name} <-> #${target.id} ${target.name} (${kind})`);
     }
   }
 
@@ -389,6 +411,10 @@ export class RoomState {
     p.lastStyleAt = now;
     p.style = sanitizeStyle(styleRaw, p.id);
     this.pendingMeta.push(this.toPublic(p));
+    gameLog.log(
+      'STYLE',
+      `#${p.id} ${p.name} updated style (body=${p.style.bodyType}, outfit=${p.style.outfitStyle}, hair=${p.style.hairStyle})`
+    );
   }
 
   handleHoldItem(playerId: number, itemRaw: unknown) {
@@ -398,9 +424,16 @@ export class RoomState {
     if (now - p.lastHoldAt < HOLD_COOLDOWN_MS) return;
     const idx = Math.max(0, Math.min(HELD_ITEMS.length - 1, Math.round(Number(itemRaw) || 0)));
     if (p.heldItem === idx) return;
+    const prevItem = getItemByIndex(p.heldItem);
+    const nextItem = getItemByIndex(idx);
     p.lastHoldAt = now;
     p.heldItem = idx;
     p.dirty = true;
+    if (nextItem) {
+      gameLog.log('HOLD', `#${p.id} ${p.name} picked up ${nextItem.name}`);
+    } else if (prevItem) {
+      gameLog.log('HOLD', `#${p.id} ${p.name} consumed ${prevItem.name}`);
+    }
   }
 
   handleBeatDrop(playerId: number, server: Server<WsData>) {
@@ -420,6 +453,7 @@ export class RoomState {
 
     this.lastBeatDropAt = now;
     server.publish(ROOM_TOPIC, JSON.stringify({ t: 'beat', by: p.name }));
+    gameLog.log('BEAT', `#${p.id} ${p.name} triggered Beat Drop!`);
   }
 
   handleChat(playerId: number, textRaw: unknown, server: Server<WsData>) {
@@ -437,6 +471,8 @@ export class RoomState {
 
     p.lastChatAt = now;
     const censored = censorText(clean);
+    const filteredTag = censored !== clean ? ' [filtered]' : '';
+    gameLog.log('CHAT', `#${p.id} ${p.name}: ${censored}${filteredTag}`);
     server.publish(
       ROOM_TOPIC,
       JSON.stringify({ t: 'chat', id: p.id, name: p.name, text: censored })
@@ -445,6 +481,10 @@ export class RoomState {
 
   handleClose(ws: ServerWebSocket<WsData>) {
     ws.unsubscribe(ROOM_TOPIC);
+    if (ws.data.role === 'screen') {
+      gameLog.log('SCREEN', 'Projector disconnected');
+      return;
+    }
     if (ws.data.role !== 'player' || ws.data.playerId == null) return;
     const p = this.players.get(ws.data.playerId);
     if (!p || p.ws !== ws) return;
@@ -454,6 +494,7 @@ export class RoomState {
     p.moving = false;
     p.dirty = true;
     p.ws = null;
+    gameLog.log('LEAVE', `#${p.id} ${p.name} disconnected (grace ${Math.round(DISCONNECT_GRACE_MS / 1000)}s)`);
     p.graceTimer = setTimeout(() => {
       const cur = this.players.get(p.id);
       if (cur && !cur.ws) {

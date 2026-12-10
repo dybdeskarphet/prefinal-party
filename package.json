@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "assets": "bun run scripts/generate-sprites.ts",
+    "dev": "bun --watch run src/server/index.ts",
     "dev:server": "bun --watch run src/server/index.ts",
     "dev:client": "vite",
     "build": "bun run assets && vite build",

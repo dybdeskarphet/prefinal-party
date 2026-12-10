@@ -8,7 +8,8 @@ import {
   signScreenCookie,
   verifyScreenPassword,
 } from './auth';
-import { DIST_DIR, MIME_TYPES, PORT, PUBLIC_DIR, PUBLIC_URL } from './config';
+import { DIST_DIR, IS_DEFAULT_SCREEN_PASSWORD, MIME_TYPES, PORT, PUBLIC_DIR, PUBLIC_URL } from './config';
+import { gameLog } from './logger';
 import { getQrSvg } from './qr';
 import { RoomState, type WsData } from './roomState';
 
@@ -72,6 +73,7 @@ const server = Bun.serve<WsData>({
     if (pathname === '/api/screen-login' && req.method === 'POST') {
       const ip = req.headers.get('cf-connecting-ip') || srv.requestIP(req)?.address || 'unknown';
       if (!checkLoginRateLimit(ip)) {
+        gameLog.log('WARN', `Screen login rate-limited (ip=${ip})`);
         return Response.json(
           { ok: false, error: 'Çok fazla deneme. Bir dakika bekle.' },
           { status: 429 }
@@ -85,6 +87,7 @@ const server = Bun.serve<WsData>({
       }
       if (verifyScreenPassword(body.password)) {
         const cookieVal = signScreenCookie();
+        gameLog.log('SCREEN', `Projector login OK (ip=${ip})`);
         return Response.json(
           { ok: true },
           {
@@ -94,10 +97,12 @@ const server = Bun.serve<WsData>({
           }
         );
       }
+      gameLog.log('WARN', `Projector login failed — wrong password (ip=${ip})`);
       return Response.json({ ok: false, error: 'Şifre yanlış!' }, { status: 401 });
     }
 
     if (pathname === '/api/screen-logout' && req.method === 'POST') {
+      gameLog.log('SCREEN', 'Projector logged out');
       return Response.json(
         { ok: true },
         {
@@ -193,6 +198,18 @@ const server = Bun.serve<WsData>({
 setInterval(() => room.stepSimulation(), Math.round(1000 / SIM_HZ));
 setInterval(() => room.flushBroadcast(server), Math.round(1000 / BROADCAST_HZ));
 
-console.log(`Prefinal Partisi (Bun + Binary Pub/Sub) listening on http://${server.hostname}:${server.port}`);
-console.log(`  Players: ${PUBLIC_URL}`);
-console.log(`  Screen:  ${PUBLIC_URL}/screen`);
+if (IS_DEFAULT_SCREEN_PASSWORD) {
+  gameLog.log('WARN', 'Using default SCREEN_PASSWORD. Set SCREEN_PASSWORD in .env before the party!');
+}
+gameLog.log(
+  'SERVER',
+  `Prefinal Partisi listening on http://${server.hostname}:${server.port} (players: ${PUBLIC_URL} | screen: ${PUBLIC_URL}/screen)`
+);
+gameLog.log('SERVER', `Writing game logs to ${gameLog.getCurrentLogFile()}`);
+
+const shutdown = (sig: string) => {
+  gameLog.log('SERVER', `Received ${sig}, shutting down cleanly...`);
+  process.exit(0);
+};
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

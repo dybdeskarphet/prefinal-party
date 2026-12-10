@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { createGameLogger } from '../src/server/logger';
 import { getItemIndex } from '../src/shared/items';
 import { decodeBinaryTick, type ServerJsonMessage } from '../src/shared/protocol';
 
@@ -115,6 +119,7 @@ describe('server end-to-end integration', () => {
         PORT: String(TEST_PORT),
         SCREEN_PASSWORD: TEST_PASS,
         PUBLIC_URL: BASE_HTTP,
+        DISABLE_FILE_LOGS: '1',
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -227,6 +232,25 @@ describe('server end-to-end integration', () => {
       expect(welcome2.t).toBe('welcome');
     } finally {
       resumed.close();
+    }
+  });
+
+  test('game logger creates daily log file and writes formatted event lines', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'party-logs-'));
+    try {
+      const logger = createGameLogger({ logsDir: tmpDir, writeToFile: true, writeToConsole: false });
+      logger.log('JOIN', '#1 Arda joined at (720, 724) [online=1]');
+      logger.log('CHAT', '#1 Arda: ****** *** [filtered]');
+      await Bun.sleep(80);
+      const logFile = logger.getCurrentLogFile();
+      expect(fs.existsSync(logFile)).toBe(true);
+      const content = fs.readFileSync(logFile, 'utf8');
+      expect(content).toContain('[JOIN]');
+      expect(content).toContain('#1 Arda joined at (720, 724)');
+      expect(content).toContain('[CHAT]');
+      expect(content).toContain('[filtered]');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });
