@@ -182,6 +182,14 @@ const server = Bun.serve<WsData>({
         room.handleSit(pid, msg.propId);
       } else if (msg.t === 'beat') {
         room.handleBeatDrop(pid, server);
+      } else if (msg.t === 'confetti') {
+        room.handleConfetti(pid, server);
+      } else if (msg.t === 'disco') {
+        room.handleDiscoTheme(pid, server);
+      } else if (msg.t === 'karaoke') {
+        room.handleKaraoke(pid, server);
+      } else if (msg.t === 'board_post') {
+        room.handleBoardPost(pid, msg.text, server);
       } else if (msg.t === 'chat') {
         room.handleChat(pid, msg.text, server);
       } else if (msg.t === 'style') {

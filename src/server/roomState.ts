@@ -2,7 +2,11 @@ import crypto from 'node:crypto';
 import type { Server, ServerWebSocket } from 'bun';
 import {
   BEAT_DROP_COOLDOWN_MS,
+  BOARD_POST_COOLDOWN_MS,
   CHAT_COOLDOWN_MS,
+  CONFETTI_COOLDOWN_MS,
+  DISCO_THEME_COOLDOWN_MS,
+  DISCO_THEME_NAMES,
   DISCONNECT_GRACE_MS,
   EMOTE_COOLDOWN_MS,
   EMOTE_IDS,
@@ -11,6 +15,9 @@ import {
   INTERACT_COOLDOWN_MS,
   INTERACT_KINDS,
   INTERACT_RANGE,
+  KARAOKE_COOLDOWN_MS,
+  MAX_BOARD_NOTE_LENGTH,
+  MAX_BOARD_NOTES,
   MAX_CHAT_LENGTH,
   MAX_EMOTES_PER_TICK,
   MAX_INTERACTS_PER_TICK,
@@ -26,6 +33,7 @@ import { getItemByIndex } from '../shared/items';
 import { LANDMARKS, findFurnitureById, pickBestSeat, pickSpawnPoint, stepPlayerMovement } from '../shared/roomMap';
 import {
   encodeBinaryTick,
+  type BoardNote,
   type EmoteEvent,
   type InteractEvent,
   type MovedEntry,
@@ -63,6 +71,7 @@ interface PlayerInternal {
   lastStyleAt: number;
   lastHoldAt: number;
   lastChatAt: number;
+  lastBoardPostAt: number;
   graceTimer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -71,6 +80,14 @@ const validEmotes = new Set<string>(EMOTE_IDS);
 export class RoomState {
   private nextId = 1;
   private lastBeatDropAt = 0;
+  private lastConfettiAt = 0;
+  private lastDiscoAt = 0;
+  private lastKaraokeAt = 0;
+  private discoTheme = 0;
+  private boardNotes: BoardNote[] = [
+    { by: 'Hoca', text: 'İyi bir EM notunu eksiksiz alır!' },
+    { by: 'EVK 2026', text: 'Prefinal partisine hoş geldiniz!' },
+  ];
   private players = new Map<number, PlayerInternal>();
   private tokens = new Map<string, number>(); // active token -> playerId
   // Remembers captcha-verified tokens even after idle/background disconnect so players resume seamlessly
@@ -143,7 +160,14 @@ export class RoomState {
     }
     ws.data.role = 'screen';
     ws.subscribe(ROOM_TOPIC);
-    ws.send(JSON.stringify({ t: 'snapshot', players: this.getSnapshot() }));
+    ws.send(
+      JSON.stringify({
+        t: 'snapshot',
+        players: this.getSnapshot(),
+        discoTheme: this.discoTheme,
+        boardNotes: this.boardNotes,
+      })
+    );
     gameLog.log('SCREEN', `Projector connected [online=${this.players.size}]`);
   }
 
@@ -219,6 +243,8 @@ export class RoomState {
           id: p.id,
           token: p.token,
           players: this.getSnapshot(),
+          discoTheme: this.discoTheme,
+          boardNotes: this.boardNotes,
         })
       );
       gameLog.log('JOIN', `#${p.id} ${p.name} resumed active session [online=${this.players.size}]`);
@@ -262,6 +288,7 @@ export class RoomState {
       lastStyleAt: 0,
       lastHoldAt: 0,
       lastChatAt: 0,
+      lastBoardPostAt: 0,
       graceTimer: null,
     };
 
@@ -286,6 +313,8 @@ export class RoomState {
         id,
         token,
         players: this.getSnapshot(),
+        discoTheme: this.discoTheme,
+        boardNotes: this.boardNotes,
       })
     );
     const joinKind = savedSession ? 'reconnected' : 'joined';
@@ -454,6 +483,83 @@ export class RoomState {
     this.lastBeatDropAt = now;
     server.publish(ROOM_TOPIC, JSON.stringify({ t: 'beat', by: p.name }));
     gameLog.log('BEAT', `#${p.id} ${p.name} triggered Beat Drop!`);
+  }
+
+  handleConfetti(playerId: number, server: Server<WsData>) {
+    const p = this.players.get(playerId);
+    if (!p) return;
+    if (Math.hypot(p.x - LANDMARKS.confettiX, p.y - LANDMARKS.confettiY) > 190) return;
+
+    const now = Date.now();
+    const elapsed = now - this.lastConfettiAt;
+    if (elapsed < CONFETTI_COOLDOWN_MS) {
+      if (p.ws && p.ws.readyState === 1) {
+        p.ws.send(JSON.stringify({ t: 'confetti_cd', remainMs: CONFETTI_COOLDOWN_MS - elapsed }));
+      }
+      return;
+    }
+
+    this.lastConfettiAt = now;
+    server.publish(
+      ROOM_TOPIC,
+      JSON.stringify({ t: 'confetti', x: LANDMARKS.confettiX, y: LANDMARKS.confettiY, by: p.name })
+    );
+    gameLog.log('EVENT', `#${p.id} ${p.name} fired Confetti Cannon!`);
+  }
+
+  handleDiscoTheme(playerId: number, server: Server<WsData>) {
+    const p = this.players.get(playerId);
+    if (!p) return;
+    if (Math.hypot(p.x - LANDMARKS.discoSwitchX, p.y - LANDMARKS.discoSwitchY) > 190) return;
+
+    const now = Date.now();
+    if (now - this.lastDiscoAt < DISCO_THEME_COOLDOWN_MS) return;
+
+    this.lastDiscoAt = now;
+    this.discoTheme = (this.discoTheme + 1) % DISCO_THEME_NAMES.length;
+    server.publish(ROOM_TOPIC, JSON.stringify({ t: 'disco', theme: this.discoTheme, by: p.name }));
+    gameLog.log('EVENT', `#${p.id} ${p.name} switched dance floor theme -> ${DISCO_THEME_NAMES[this.discoTheme]}`);
+  }
+
+  handleKaraoke(playerId: number, server: Server<WsData>) {
+    const p = this.players.get(playerId);
+    if (!p) return;
+    if (Math.hypot(p.x - LANDMARKS.karaokeMicX, p.y - LANDMARKS.karaokeMicY) > 190) return;
+
+    const now = Date.now();
+    if (now - this.lastKaraokeAt < KARAOKE_COOLDOWN_MS) return;
+
+    this.lastKaraokeAt = now;
+    server.publish(ROOM_TOPIC, JSON.stringify({ t: 'karaoke', id: p.id, by: p.name }));
+    gameLog.log('EVENT', `#${p.id} ${p.name} took the Karaoke mic!`);
+  }
+
+  handleBoardPost(playerId: number, textRaw: unknown, server: Server<WsData>) {
+    const p = this.players.get(playerId);
+    if (!p || typeof textRaw !== 'string') return;
+    const boardProp = findFurnitureById('study-chalkboard');
+    if (boardProp) {
+      const cx = boardProp.x + boardProp.w / 2;
+      const cy = boardProp.y + boardProp.h / 2;
+      if (Math.hypot(p.x - cx, p.y - cy) > 220) return;
+    }
+
+    const now = Date.now();
+    if (now - p.lastBoardPostAt < BOARD_POST_COOLDOWN_MS) return;
+
+    const clean = textRaw
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, MAX_BOARD_NOTE_LENGTH);
+    if (!clean) return;
+
+    p.lastBoardPostAt = now;
+    const censored = censorText(clean);
+    this.boardNotes = [{ by: p.name, text: censored }, ...this.boardNotes].slice(0, MAX_BOARD_NOTES);
+    server.publish(ROOM_TOPIC, JSON.stringify({ t: 'board', notes: this.boardNotes }));
+    const filteredTag = censored !== clean ? ' [filtered]' : '';
+    gameLog.log('BOARD', `#${p.id} ${p.name} pinned note: ${censored}${filteredTag}`);
   }
 
   handleChat(playerId: number, textRaw: unknown, server: Server<WsData>) {

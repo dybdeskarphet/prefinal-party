@@ -15,6 +15,8 @@ export type LogCategory =
   | 'HOLD'
   | 'SIT'
   | 'BEAT'
+  | 'EVENT'
+  | 'BOARD'
   | 'STYLE';
 
 const ANSI_COLORS: Record<LogCategory, string> = {
@@ -30,6 +32,8 @@ const ANSI_COLORS: Record<LogCategory, string> = {
   HOLD: '\x1b[34m',     // blue
   SIT: '\x1b[95m',      // bright magenta
   BEAT: '\x1b[91m',     // bright red
+  EVENT: '\x1b[93m',    // bright gold
+  BOARD: '\x1b[92m',    // bright green
   STYLE: '\x1b[37m',    // white
 };
 
