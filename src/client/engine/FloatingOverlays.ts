@@ -123,6 +123,61 @@ export class FloatingOverlays {
     });
   }
 
+  showWorldBubble(key: number, x: number, y: number, text: string, nowSec: number, borderTint = 0xff4d8d) {
+    const prev = this.bubbles.get(key);
+    if (prev) {
+      this.layer.removeChild(prev.root);
+      prev.root.destroy({ children: true });
+      this.bubbles.delete(key);
+    }
+
+    const root = new Container();
+    const label = new BitmapText({
+      text,
+      style: {
+        fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
+        fontSize: 9,
+        fontWeight: 'bold',
+        fill: 0xffffff,
+      },
+      resolution: 2,
+    });
+    label.anchor.set(0.5, 0.5);
+    label.tint = 0xfff6cc;
+
+    const padW = Math.min(280, Math.ceil(label.width) + 14);
+    const padH = 17;
+
+    const border = new Sprite(Texture.WHITE);
+    border.anchor.set(0.5, 0.5);
+    border.width = padW + 2;
+    border.height = padH + 2;
+    border.tint = borderTint;
+    border.alpha = 0.95;
+
+    const bg = new Sprite(Texture.WHITE);
+    bg.anchor.set(0.5, 0.5);
+    bg.width = padW;
+    bg.height = padH;
+    bg.tint = 0x240b33;
+    bg.alpha = 0.95;
+
+    root.addChild(border);
+    root.addChild(bg);
+    root.addChild(label);
+    root.position.set(Math.round(x), Math.round(y));
+    this.layer.addChild(root);
+
+    this.bubbles.set(key, {
+      root,
+      playerId: key,
+      x,
+      y,
+      startAt: nowSec,
+      dur: 4.2,
+    });
+  }
+
   update(t: number, actors: ReadonlyMap<number, CharacterActor>) {
     for (let i = this.emotes.length - 1; i >= 0; i--) {
       const em = this.emotes[i];

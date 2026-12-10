@@ -804,5 +804,65 @@ export function generateFurnitureSheet(): {
     fc.rect(x + 52, y + 22, 4, 4, '#ffffff');
   });
 
+  // Manifest Kızları Pop-Star Corner Stage (128x68 — 6 distinct stylish girlband members + MANIFEST neon sign!)
+  slot('manifest_girls', 620, 340, 128, 68, (x, y) => {
+    // Stage shadow & glam pink/violet podium
+    fc.rect(x + 3, y + 61, 122, 7, '#080510', 145);
+    fc.rect(x, y + 40, 128, 24, '#0a0614');
+    fc.rect(x + 2, y + 42, 124, 20, '#2b1040');
+    fc.boxOutline(x + 2, y + 42, 124, 20, '#ff4d8d', 220);
+    fc.rect(x + 4, y + 43, 120, 2, '#ffd166', 200);
+    // Back neon backdrop + MANIFEST banner
+    fc.rect(x + 6, y, 116, 16, '#0a0614');
+    fc.rect(x + 8, y + 2, 112, 12, '#1c0b30');
+    fc.boxOutline(x + 8, y + 2, 112, 12, '#ff4d8d');
+    fc.boxOutline(x + 10, y + 4, 108, 8, '#38e8ff', 140);
+    drawPixelText(fc, 'MANIFEST', x + 64, y + 8, '#fff6cc', '#ff4d8d', 1);
+
+    // 6 distinct pixel-art Manifest girlband members posing on stage!
+    const members: { gx: number; gy: number; hair: string; outfit: string; accent: string; skin: string }[] = [
+      { gx: 14, gy: 24, hair: '#1c1526', outfit: '#ff4d8d', accent: '#ffffff', skin: '#f5c89b' },
+      { gx: 32, gy: 21, hair: '#e8ba50', outfit: '#f0f3fa', accent: '#ff4d8d', skin: '#ffe5cc' },
+      { gx: 50, gy: 19, hair: '#593420', outfit: '#b56cff', accent: '#ffd166', skin: '#f5c89b' },
+      { gx: 68, gy: 19, hair: '#1e1828', outfit: '#ff4d8d', accent: '#38e8ff', skin: '#e0a875' },
+      { gx: 86, gy: 21, hair: '#a64626', outfit: '#f0f3fa', accent: '#b56cff', skin: '#ffe5cc' },
+      { gx: 104, gy: 24, hair: '#3b241a', outfit: '#38e8ff', accent: '#ff4d8d', skin: '#f5c89b' },
+    ];
+    for (const m of members) {
+      const mx = x + m.gx;
+      const my = y + m.gy;
+      // Ground shadow
+      fc.rect(mx + 1, my + 27, 10, 2, '#0a0614', 150);
+      // Long flowing hair silhouette behind head
+      fc.rect(mx + 1, my + 1, 10, 14, '#140c21');
+      fc.rect(mx + 2, my + 2, 8, 12, m.hair);
+      // Face
+      fc.rect(mx + 3, my + 4, 6, 6, m.skin);
+      fc.px(mx + 4, my + 6, '#140c21');
+      fc.px(mx + 7, my + 6, '#140c21');
+      fc.px(mx + 4, my + 8, '#ff7aa8', 160);
+      fc.px(mx + 7, my + 8, '#ff7aa8', 160);
+      // Bangs highlight
+      fc.rect(mx + 3, my + 2, 6, 2, m.hair);
+      // Stylish stage outfit + raised snapping hand!
+      fc.rect(mx + 2, my + 11, 8, 10, '#140c21');
+      fc.rect(mx + 3, my + 12, 6, 8, m.outfit);
+      fc.rect(mx + 3, my + 15, 6, 2, m.accent);
+      // Raised snapping hand + sparkle!
+      fc.rect(mx + 10, my + 10, 2, 4, m.skin);
+      fc.px(mx + 11, my + 8, '#ffd166');
+      // Boots/legs
+      fc.rect(mx + 3, my + 21, 2, 6, m.skin);
+      fc.rect(mx + 7, my + 21, 2, 6, m.skin);
+      fc.rect(mx + 3, my + 24, 2, 3, '#1e162e');
+      fc.rect(mx + 7, my + 24, 2, 3, '#1e162e');
+    }
+
+    // Mini glowing stage footlights along front edge
+    for (let lx = x + 10; lx < x + 118; lx += 14) {
+      fc.rect(lx, y + 58, 6, 3, (lx - x) % 28 === 0 ? '#ffd166' : '#ff4d8d');
+    }
+  });
+
   return { furnitureCanvas: fc, furnitureFrames: frames };
 }

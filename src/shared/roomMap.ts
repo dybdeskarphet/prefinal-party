@@ -41,7 +41,8 @@ export type FurnitureKind =
   | 'floor_cushion'
   | 'dartboard'
   | 'pool_table'
-  | 'foosball';
+  | 'foosball'
+  | 'manifest_girls';
 
 export type PropActionKind =
   | 'grab_item'
@@ -61,6 +62,7 @@ export type PropActionKind =
   | 'play_pool'
   | 'play_foosball'
   | 'warm_firepit'
+  | 'manifest_snap'
   | 'sit'
   | 'admire_view'
   | 'enlighten_snail';
@@ -189,6 +191,8 @@ export const LANDMARKS = {
   karaokeMicY: 732,
   wishTreeX: 186,
   wishTreeY: 326,
+  manifestX: 568,
+  manifestY: 1006,
   firepitX: 132,
   firepitY: 164,
   snailGlowX: 1861,
@@ -778,7 +782,19 @@ export const FURNITURE: readonly FurnitureItem[] = [
     action: { kind: 'sit', label: '🪑 Tabureye Otur', range: 54 },
   },
 
-  // Entrance Foyer Accents
+  // Entrance Foyer Accents + Manifest Kızları VIP Pop Corner!
+  {
+    id: 'manifest-girls',
+    kind: 'manifest_girls',
+    x: 504,
+    y: 972,
+    w: 128,
+    h: 68,
+    colY: 1002,
+    colH: 34,
+    glow: { color: 0xff4d8d, size: 195, alpha: 0.24, freq: 3.4, offsetY: -6 },
+    action: { kind: 'manifest_snap', label: '🫰 Manifest Kızları', range: 94 },
+  },
   { id: 'stanchion-ent-l', kind: 'stanchion', x: 860, y: 960, w: 18, h: 32, colY: 978, colH: 12 },
   { id: 'stanchion-ent-r', kind: 'stanchion', x: 1042, y: 960, w: 18, h: 32, colY: 978, colH: 12 },
   { id: 'bistro-bot-l', kind: 'bistro', x: 672, y: 952, w: 40, h: 40, colY: 968, colH: 20 },

@@ -334,5 +334,13 @@ describe('server end-to-end integration', () => {
     const cdMsg = JSON.parse(sent[0]) as { t: string; remainMs: number };
     expect(cdMsg.t).toBe('prop_fx_cd');
     expect(cdMsg.remainMs).toBeGreaterThan(0);
+
+    // Direct click on Manifest Girls works from anywhere once player cooldown resets
+    (state as unknown as { players: Map<number, { lastPropFxAt: number }> }).players.get(welcome.id)!.lastPropFxAt = 0;
+    state.handlePropFx(welcome.id, 'manifest-girls', fakeServer);
+    const snapMsg = JSON.parse(published.at(-1)!) as { t: string; kind: string; note: string };
+    expect(snapMsg.t).toBe('prop_fx');
+    expect(snapMsg.kind).toBe('manifest_snap');
+    expect(snapMsg.note).toBe('🫰 SANA ALKIŞ YOK ANCA FINGER SNAP!');
   });
 });

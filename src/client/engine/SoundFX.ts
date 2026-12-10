@@ -189,6 +189,14 @@ class SoundFX {
     setTimeout(() => this.zzfx(0.15, 680, 0.003, 0.03, 0.09, 'sine', 0.8), 65);
   }
 
+  playFingerSnap() {
+    // Crisp percussive finger snap click + glam pop synth sparkle chord!
+    this.zzfx(0.24, 1550, 0.001, 0.008, 0.028, 'square', -9.5);
+    setTimeout(() => this.zzfx(0.16, 659.25, 0.004, 0.04, 0.14, 'triangle', 0.6), 55);
+    setTimeout(() => this.zzfx(0.16, 830.61, 0.004, 0.04, 0.16, 'sine', 0.6), 115);
+    setTimeout(() => this.zzfx(0.18, 987.77, 0.004, 0.06, 0.24, 'triangle', 0.8), 175);
+  }
+
   playEnlightenment() {
     // Serene ascending radiant major-9th harmonic chime
     this.zzfx(0.15, 523.25, 0.02, 0.15, 0.45, 'sine', 0.08);

@@ -138,6 +138,7 @@ describe('roomMap collision, seats, and interactive props', () => {
       ['dartboard', 1804, 720],
       ['pool-table', 1566, 876],
       ['foosball-table', 1758, 872],
+      ['manifest-girls', 568, 960],
     ];
     for (const [id, x, y] of checks) {
       expect(findNearbyInteractiveProp(x, y)?.id).toBe(id);

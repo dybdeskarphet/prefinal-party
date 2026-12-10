@@ -282,6 +282,7 @@ async function bootstrap() {
   world.onCountChange = (count) => ui.setPlayerCount(count);
   world.onNearbyPlayerChange = (target) => ui.setNearbyTarget(target);
   world.onNearbyPropChange = (prop) => ui.setNearbyProp(prop);
+  world.onPropSpriteClick = (prop) => handlePropAction(prop);
   world.onLocalHeldItemChange = (itemIdx) => ui.setHeldItem(itemIdx);
 
   new PlayerInput(

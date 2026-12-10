@@ -644,9 +644,12 @@ export class RoomState {
     const prop = findFurnitureById(propIdRaw);
     if (!prop?.action) return;
 
-    const cx = Math.max(prop.x, Math.min(p.x, prop.x + prop.w));
-    const cy = Math.max(prop.colY, Math.min(p.y, prop.colY + prop.colH));
-    if (Math.hypot(p.x - cx, p.y - cy) > 170) return;
+    const kind = prop.action.kind;
+    if (kind !== 'manifest_snap') {
+      const cx = Math.max(prop.x, Math.min(p.x, prop.x + prop.w));
+      const cy = Math.max(prop.colY, Math.min(p.y, prop.colY + prop.colH));
+      if (Math.hypot(p.x - cx, p.y - cy) > 170) return;
+    }
 
     const now = Date.now();
     const playerElapsed = now - p.lastPropFxAt;
@@ -665,7 +668,6 @@ export class RoomState {
       return;
     }
 
-    const kind = prop.action.kind;
     let note: string | undefined;
     let extra: number | undefined;
 
@@ -702,6 +704,8 @@ export class RoomState {
       note = pickRandom(VISTA_QUOTES);
     } else if (kind === 'enlighten_snail') {
       note = '✨ Parazitlerinden arındı!';
+    } else if (kind === 'manifest_snap') {
+      note = '🫰 SANA ALKIŞ YOK ANCA FINGER SNAP!';
     } else {
       return;
     }

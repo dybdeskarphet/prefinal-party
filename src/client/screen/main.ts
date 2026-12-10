@@ -68,6 +68,9 @@ async function bootstrap() {
         showScreenToast(`🎤 ${msg.by} karaoke sahnesinde!`);
       } else if (msg.t === 'prop_fx') {
         world.triggerSyncedPropFX(msg.id, msg.propId, msg.kind, msg.note, msg.extra ?? 0);
+        if (msg.kind === 'manifest_snap') {
+          showScreenToast('🫰 MANIFEST: SANA ALKIŞ YOK ANCA FINGER SNAP!');
+        }
       } else if (msg.t === 'board') {
         boardNotes = msg.notes;
         world.setWishCount(boardNotes.length);

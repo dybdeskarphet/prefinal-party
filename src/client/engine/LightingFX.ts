@@ -67,6 +67,7 @@ export class LightingFX {
   private flashAlpha = 0;
   private karaokeSpot: { x: number; y: number; until: number } | null = null;
   private photoFrame: { x: number; y: number; until: number } | null = null;
+  private manifestSnapFx: { x: number; y: number; start: number; until: number } | null = null;
 
   constructor() {
     this.glowTex = createGlowTexture(64);
@@ -182,6 +183,13 @@ export class LightingFX {
   triggerKaraokeSpotlight(x: number, y: number, nowSec: number) {
     this.karaokeSpot = { x, y, until: nowSec + 4.4 };
     this.particles.spawnBurst(x, y - 24, [0xffd166, 0xff4d8d, 0x38e8ff, 0xffffff], 18);
+  }
+
+  triggerManifestSnap(x: number, y: number, nowSec: number) {
+    this.manifestSnapFx = { x, y, start: nowSec, until: nowSec + 3.4 };
+    this.particles.spawnBurst(x, y - 12, [0xff4d8d, 0xffd166, 0xffffff, 0xb56cff, 0x38e8ff], 32);
+    this.particles.spawnBurst(x - 36, y - 4, [0xff4d8d, 0xffd166, 0xffffff], 14);
+    this.particles.spawnBurst(x + 36, y - 4, [0x38e8ff, 0xffd166, 0xffffff], 14);
   }
 
   spawnShootingStar() {
@@ -399,10 +407,11 @@ export class LightingFX {
       }
     }
 
-    // 8b. Karaoke spotlight beam + Polaroid sparkle frame
+    // 8b. Karaoke spotlight beam + Polaroid sparkle frame + Manifest Finger Snap glam shockwave!
     const hasKaraoke = this.karaokeSpot != null && t < this.karaokeSpot.until;
     const hasPhoto = this.photoFrame != null && t < this.photoFrame.until;
-    if (hasKaraoke || hasPhoto) {
+    const hasManifest = this.manifestSnapFx != null && t < this.manifestSnapFx.until;
+    if (hasKaraoke || hasPhoto || hasManifest) {
       const sg = this.stageFxGfx;
       sg.clear();
       if (hasKaraoke && this.karaokeSpot) {
@@ -434,12 +443,53 @@ export class LightingFX {
           .rect(px - 24, py + 19, 48, 9)
           .fill({ color: 0xffffff, alpha: 0.85 * fade });
       }
+      if (hasManifest && this.manifestSnapFx) {
+        const mf = this.manifestSnapFx;
+        const age = t - mf.start;
+        const dur = mf.until - mf.start;
+        const prog = Math.min(1, age / dur);
+        const fade = Math.min(1, (mf.until - t) / 0.75);
+        const mx = mf.x;
+        const my = mf.y;
+        // Twin glam neon pop-star spotlights sweeping the 6 Manifest girls
+        const sweep = Math.sin(t * 6.5) * 28;
+        sg.moveTo(mx - 42, my - 120)
+          .lineTo(mx - 22, my - 120)
+          .lineTo(mx + 22 + sweep, my + 24)
+          .lineTo(mx - 52 + sweep, my + 24)
+          .closePath()
+          .fill({ color: 0xff4d8d, alpha: 0.18 * fade })
+          .moveTo(mx + 22, my - 120)
+          .lineTo(mx + 42, my - 120)
+          .lineTo(mx + 52 - sweep, my + 24)
+          .lineTo(mx - 22 - sweep, my + 24)
+          .closePath()
+          .fill({ color: 0xffd166, alpha: 0.16 * fade });
+
+        // Expanding pink & gold finger-snap shockwave rings + 8-point glam rays!
+        const r1 = 18 + Math.min(1, prog * 2.2) * 86;
+        const r2 = 10 + Math.min(1, Math.max(0, prog * 2.2 - 0.25)) * 74;
+        if (prog < 0.65) {
+          const ringA = (1 - prog / 0.65) * 0.9;
+          sg.ellipse(mx, my, r1, r1 * 0.48).stroke({ color: 0xff4d8d, width: 3, alpha: ringA });
+          sg.ellipse(mx, my, r2, r2 * 0.48).stroke({ color: 0xffd166, width: 2, alpha: ringA * 0.9 });
+          for (let k = 0; k < 8; k++) {
+            const ang = (k * Math.PI) / 4 + age * 2.2;
+            const x1 = mx + Math.cos(ang) * (r2 * 0.45);
+            const y1 = my - 10 + Math.sin(ang) * (r2 * 0.3);
+            const x2 = mx + Math.cos(ang) * (r1 * 0.9);
+            const y2 = my - 10 + Math.sin(ang) * (r1 * 0.55);
+            sg.moveTo(x1, y1).lineTo(x2, y2).stroke({ color: k % 2 === 0 ? 0xffd166 : 0xffffff, width: 2, alpha: ringA });
+          }
+        }
+      }
       this.stageFxWasActive = true;
     } else if (this.stageFxWasActive) {
       this.stageFxGfx.clear();
       this.stageFxWasActive = false;
       this.karaokeSpot = null;
       this.photoFrame = null;
+      this.manifestSnapFx = null;
     }
 
     // 9. Camera flash fade

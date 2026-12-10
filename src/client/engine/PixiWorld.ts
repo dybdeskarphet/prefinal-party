@@ -52,6 +52,7 @@ export class PixiWorld {
   onCountChange?: (count: number) => void;
   onNearbyPlayerChange?: (target: { id: number; name: string } | null) => void;
   onNearbyPropChange?: (prop: FurnitureItem | null) => void;
+  onPropSpriteClick?: (prop: FurnitureItem) => void;
   onLocalHeldItemChange?: (heldItem: number) => void;
 
   constructor(mode: 'full' | 'follow') {
@@ -103,6 +104,11 @@ export class PixiWorld {
         this.ySortLayer.addChild(fgSp);
       } else {
         sp.zIndex = Math.round((f.colY + f.colH) * 10);
+        if (f.kind === 'manifest_girls') {
+          sp.eventMode = 'static';
+          sp.cursor = 'pointer';
+          sp.on('pointertap', () => this.onPropSpriteClick?.(f));
+        }
         this.ySortLayer.addChild(sp);
       }
     }
@@ -281,6 +287,18 @@ export class PixiWorld {
       if (isLocalOrScreen) sfx.playGacha(extraNum === 1);
       this.lighting.spawnBurst(cx, cy, [0xffd166, 0x2ee6a6, 0xff4d8d, 0x38e8ff], extraNum === 1 ? 28 : 16);
       if (actor && extraNum === 1) this.overlays.spawnEmote(this.atlas, actor, 'sparkle', this.elapsed);
+    } else if (kind === 'manifest_snap') {
+      sfx.playFingerSnap();
+      this.lighting.triggerManifestSnap(cx, cy, this.elapsed);
+      this.overlays.showWorldBubble(
+        -100,
+        cx,
+        (prop ? prop.y : cy) - 10,
+        note || '🫰 SANA ALKIŞ YOK ANCA FINGER SNAP!',
+        this.elapsed,
+        0xff4d8d
+      );
+      return;
     } else if (kind === 'enlighten_snail') {
       this.lighting.spawnBurst(cx + 12, cy, [0xff4d8d, 0x38e8ff, 0xffd166, 0x2ee6a6, 0xb56cff], 16);
       if (actor) {
@@ -296,40 +314,13 @@ export class PixiWorld {
     }
   }
 
-  playLocalPropFX(kind: PropActionKind, prop: FurnitureItem, extraNum = 0) {
+  playLocalPropFX(kind: PropActionKind, prop: FurnitureItem) {
     const cx = prop.x + prop.w / 2;
     const cy = prop.y + prop.h * 0.45;
     const me = this.localId != null ? this.actors.get(this.localId) : null;
     if (me) me.hopUntil = Math.max(me.hopUntil, this.elapsed + 0.36);
 
-    if (kind === 'play_arcade') {
-      sfx.playArcade();
-      this.lighting.spawnBurst(cx, cy, [0x2ee6a6, 0xffd166, 0xff4d8d], 12);
-    } else if (kind === 'play_jukebox') {
-      sfx.playJukebox(extraNum);
-      this.lighting.spawnBurst(cx, cy, [0x38e8ff, 0xff4d8d, 0xb56cff], 12);
-      if (me) this.overlays.spawnEmote(this.atlas, me, 'music', this.elapsed);
-    } else if (kind === 'take_photo' || kind === 'photo_arch') {
-      sfx.playCamera();
-      this.lighting.triggerCameraFlash(me ? me.rx : cx, me ? me.ry : cy, this.elapsed);
-    } else if (kind === 'admire_view') {
-      sfx.playJukebox(1);
-      this.lighting.spawnShootingStar();
-      if (me) this.overlays.spawnEmote(this.atlas, me, 'sparkle', this.elapsed);
-    } else if (kind === 'warm_firepit') {
-      sfx.playUiTap();
-      this.lighting.spawnBurst(cx, cy - 4, [0xff5722, 0xff9800, 0xffd166], 16);
-      if (me) this.overlays.spawnEmote(this.atlas, me, 'heart', this.elapsed);
-    } else if (kind === 'play_pool' || kind === 'play_foosball' || kind === 'play_darts' || kind === 'play_tavla') {
-      sfx.playGameHit();
-      this.lighting.spawnBurst(cx, cy, [0x2ee6a6, 0xffd166, 0x38e8ff, 0xff4d8d], 14);
-    } else if (kind === 'gacha') {
-      sfx.playGacha(extraNum === 1);
-      this.lighting.spawnBurst(cx, cy, [0xffd166, 0x2ee6a6, 0xff4d8d, 0x38e8ff], extraNum === 1 ? 26 : 14);
-    } else if (kind === 'enlighten_snail') {
-      this.lighting.spawnBurst(cx + 12, cy, [0xff4d8d, 0x38e8ff, 0xffd166, 0x2ee6a6, 0xb56cff], 14);
-      this.triggerLocalEnlightenment();
-    } else if (kind === 'sit') {
+    if (kind === 'sit') {
       sfx.playUiTap();
     } else {
       sfx.playPickup();
