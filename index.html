@@ -44,16 +44,16 @@
         </div>
 
         <div class="field-row">
-          <div class="field" style="flex:1;">
-            <label for="nameInput">Adın / Nick</label>
-            <input id="nameInput" class="input-box" type="text" maxlength="16" placeholder="Örn: Arda" required />
+          <div class="field field-name">
+            <label for="nameInput">Adın</label>
+            <input id="nameInput" class="input-box" type="text" maxlength="16" size="12" placeholder="Örn: Arda" required />
           </div>
 
-          <div class="field" id="captchaField" style="flex:1;">
+          <div class="field field-captcha" id="captchaField">
             <label for="captchaInput">Güvenlik Sorusu</label>
             <div class="captcha-inline">
               <span class="captcha-prefix">İyi bir</span>
-              <input id="captchaInput" type="text" maxlength="20" placeholder="..." autocomplete="off" autocapitalize="characters" />
+              <input id="captchaInput" type="text" maxlength="20" size="4" placeholder="..." autocomplete="off" autocapitalize="characters" />
             </div>
           </div>
         </div>

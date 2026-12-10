@@ -197,8 +197,20 @@ canvas#roomCanvas {
 
 .field-row {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: flex-end;
+}
+
+.field-row .field {
+  min-width: 0;
+}
+
+.field-name {
+  flex: 1.4 1 0;
+}
+
+.field-captcha {
+  flex: 1 1 0;
 }
 
 @media (max-width: 440px) {
@@ -206,6 +218,12 @@ canvas#roomCanvas {
     flex-direction: column;
     align-items: stretch;
     gap: 0;
+  }
+
+  .field-name,
+  .field-captcha {
+    flex: none;
+    width: 100%;
   }
 }
 
@@ -304,13 +322,14 @@ canvas#roomCanvas {
 
 .input-box {
   width: 100%;
+  height: 42px;
   background: #170e1f;
   border: 2px solid #593540;
   border-radius: 9px;
   color: var(--text);
   font-family: inherit;
   font-size: 16px;
-  padding: 9px 11px;
+  padding: 0 11px;
   outline: none;
   user-select: text;
   -webkit-user-select: text;
@@ -324,10 +343,12 @@ canvas#roomCanvas {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  height: 42px;
   background: #170e1f;
   border: 2px solid #593540;
   border-radius: 9px;
-  padding: 3px 10px;
+  padding: 0 10px;
 }
 
 .captcha-inline:focus-within {
