@@ -1523,6 +1523,16 @@ export function generateCharacterArt(outDir: string): {
     pc.px(hx + 2, hy - 5, '#7a4518');
   });
 
+  addRow('held_seytan_gulduren', (pc, ox, oy, dir, step) => {
+    const [hx, hy] = handPos(ox, oy, dir, step);
+    // Deep crimson bar drink glass ("Şeytan Güldüren")
+    pc.rect(hx - 2, hy - 5, 7, 7, '#1a1124');
+    pc.rect(hx - 1, hy - 4, 5, 5, '#b81d38');
+    pc.rect(hx, hy - 4, 2, 2, '#ff6b81');
+    pc.rect(hx + 1, hy - 7, 1, 3, '#ffd166');
+    pc.rect(hx, hy + 2, 3, 1, '#cbd5e8');
+  });
+
   const sheetW = COLS_PER_ROW * FW;
   const sheetH = rows.length * FH;
   const pc = new PixelCanvas(sheetW, sheetH);

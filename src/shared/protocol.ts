@@ -22,7 +22,7 @@ export type ClientMessage =
   | { t: 'in'; dx: number; dy: number }
   | { t: 'em'; e: EmoteId }
   | { t: 'ix'; targetId?: number }
-  | { t: 'hold'; item: number } // 0=none, 1=cocktail, 2=soda, 3=pizza, 4=glowstick, 5=leblebi
+  | { t: 'hold'; item: number } // 0=none, 1=cocktail, 2=soda, 3=pizza, 4=glowstick, 5=leblebi, 6=seytan_gulduren
   | { t: 'sit'; propId: string }
   | { t: 'beat' }
   | { t: 'ping' }

@@ -127,12 +127,19 @@ async function bootstrap() {
 
     // 1. Grabbing a held item: sync ONLY the tiny 3-bit item index so everyone sees it in hand!
     if (kind === 'grab_drink') {
-      drinkToggle = (drinkToggle + 1) % 2;
-      const itemIdx = drinkToggle === 0 ? 1 : 2; // 1=cocktail, 2=soda
+      const barDrinks = [1, 2, 6] as const; // 1=cocktail, 2=soda, 6=seytan_gulduren
+      const itemIdx = barDrinks[drinkToggle % barDrinks.length];
+      drinkToggle = (drinkToggle + 1) % barDrinks.length;
       world.playLocalPropFX(kind, prop);
       world.setLocalHeldItemOptimistic(itemIdx);
       net.sendHoldItem(itemIdx);
-      ui.showToast(itemIdx === 1 ? '🍹 Neon kokteyl aldın!' : '🥤 Buzlu soda aldın!');
+      const msg =
+        itemIdx === 1
+          ? '🍹 Neon kokteyl aldın!'
+          : itemIdx === 2
+            ? '🥤 Buzlu soda aldın!'
+            : '🍷 Şeytan Güldüren aldın!';
+      ui.showToast(msg);
       return;
     }
 
