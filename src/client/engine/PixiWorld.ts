@@ -202,6 +202,11 @@ export class PixiWorld {
     this.lighting.spawnBurst(me.rx, me.ry - 25, item.burstColors, item.consumeSfx === 'sparkle' ? 16 : 12);
   }
 
+  setDiscoTheme(theme: number, withSfx = false) {
+    this.lighting.setDiscoTheme(theme);
+    if (withSfx) sfx.playDiscoSwitch();
+  }
+
   triggerGlobalBeatDrop() {
     sfx.playBeatDrop();
     this.lighting.triggerBeatDrop(this.elapsed);
@@ -212,7 +217,22 @@ export class PixiWorld {
     }
   }
 
-  playLocalPropFX(kind: PropActionKind, prop: FurnitureItem) {
+  triggerGlobalConfetti(x: number, y: number) {
+    sfx.playConfetti();
+    this.lighting.triggerConfetti(x, y);
+  }
+
+  triggerGlobalKaraoke(playerId: number) {
+    sfx.playKaraoke();
+    const actor = this.actors.get(playerId);
+    if (actor) {
+      actor.hopUntil = Math.max(actor.hopUntil, this.elapsed + 0.55);
+      this.lighting.triggerKaraokeSpotlight(actor.rx, actor.ry, this.elapsed);
+      this.overlays.spawnEmote(this.atlas, actor, 'music', this.elapsed);
+    }
+  }
+
+  playLocalPropFX(kind: PropActionKind, prop: FurnitureItem, extraNum = 0) {
     const cx = prop.x + prop.w / 2;
     const cy = prop.y + prop.h * 0.45;
     const me = this.localId != null ? this.actors.get(this.localId) : null;
@@ -222,16 +242,26 @@ export class PixiWorld {
       sfx.playArcade();
       this.lighting.spawnBurst(cx, cy, [0x2ee6a6, 0xffd166, 0xff4d8d], 12);
     } else if (kind === 'play_jukebox') {
-      sfx.playJukebox();
+      sfx.playJukebox(extraNum);
       this.lighting.spawnBurst(cx, cy, [0x38e8ff, 0xff4d8d, 0xb56cff], 12);
       if (me) this.overlays.spawnEmote(this.atlas, me, 'music', this.elapsed);
-    } else if (kind === 'take_photo') {
+    } else if (kind === 'take_photo' || kind === 'photo_arch') {
       sfx.playCamera();
-      this.lighting.triggerCameraFlash(cx, cy);
+      this.lighting.triggerCameraFlash(me ? me.rx : cx, me ? me.ry : cy, this.elapsed);
     } else if (kind === 'admire_view') {
-      sfx.playJukebox();
+      sfx.playJukebox(1);
       this.lighting.spawnShootingStar();
       if (me) this.overlays.spawnEmote(this.atlas, me, 'sparkle', this.elapsed);
+    } else if (kind === 'warm_firepit') {
+      sfx.playUiTap();
+      this.lighting.spawnBurst(cx, cy - 4, [0xff5722, 0xff9800, 0xffd166], 16);
+      if (me) this.overlays.spawnEmote(this.atlas, me, 'heart', this.elapsed);
+    } else if (kind === 'play_pool' || kind === 'play_foosball' || kind === 'play_darts' || kind === 'play_tavla') {
+      sfx.playGameHit();
+      this.lighting.spawnBurst(cx, cy, [0x2ee6a6, 0xffd166, 0x38e8ff, 0xff4d8d], 14);
+    } else if (kind === 'gacha') {
+      sfx.playGacha(extraNum === 1);
+      this.lighting.spawnBurst(cx, cy, [0xffd166, 0x2ee6a6, 0xff4d8d, 0x38e8ff], extraNum === 1 ? 26 : 14);
     } else if (kind === 'enlighten_snail') {
       this.lighting.spawnBurst(cx + 12, cy, [0xff4d8d, 0x38e8ff, 0xffd166, 0x2ee6a6, 0xb56cff], 14);
       this.triggerLocalEnlightenment();

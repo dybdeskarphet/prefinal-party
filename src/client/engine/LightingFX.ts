@@ -45,6 +45,7 @@ export class LightingFX {
   private laserGfx = new Graphics();
   private vistaGfx = new Graphics();
   private fairyGfx = new Graphics();
+  private stageFxGfx = new Graphics();
   private flashGfx = new Graphics();
   private spotlights: Sprite[] = [];
   private ambientGlows: { sp: Sprite; baseAlpha: number; freq: number; phase: number }[] = [];
@@ -56,15 +57,18 @@ export class LightingFX {
   private nextVistaAt = 0;
   private nextFairyAt = 0;
   private heartWaveWasActive = false;
+  private stageFxWasActive = false;
 
   private beatBoostUntil = 0;
   private heartWaveStart = -999;
   private readonly heartWaveDur = 2.6;
   private flashAlpha = 0;
+  private karaokeSpot: { x: number; y: number; until: number } | null = null;
+  private photoFrame: { x: number; y: number; until: number } | null = null;
 
   constructor() {
     this.glowTex = createGlowTexture(64);
-    this.particles = new ParticlePool(180);
+    this.particles = new ParticlePool(260);
     this.particleLayer = this.particles.layer;
     this.danceFloor = new DanceFloorShader(this.floorLayer);
 
@@ -117,7 +121,12 @@ export class LightingFX {
     this.overlayLayer.addChild(this.djEqGfx);
     this.overlayLayer.addChild(this.heartWaveGfx);
     this.overlayLayer.addChild(this.fairyGfx);
+    this.overlayLayer.addChild(this.stageFxGfx);
     this.overlayLayer.addChild(this.flashGfx);
+  }
+
+  setDiscoTheme(theme: number) {
+    this.danceFloor.setTheme(theme);
   }
 
   triggerBeatDrop(nowSec: number) {
@@ -126,9 +135,25 @@ export class LightingFX {
     this.particles.spawnHeartBurst(DANCE_FLOOR.x + DANCE_FLOOR.w / 2, DANCE_FLOOR.y + DANCE_FLOOR.h / 2);
   }
 
+  triggerConfetti(x: number, y: number) {
+    const colors = [0xff4d8d, 0x38e8ff, 0xffd166, 0x2ee6a6, 0xb56cff, 0xff7a45];
+    this.particles.spawnBurst(x, y - 16, colors, 28);
+    this.particles.spawnBurst(
+      DANCE_FLOOR.x + DANCE_FLOOR.w * 0.5,
+      DANCE_FLOOR.y + DANCE_FLOOR.h * 0.35,
+      colors,
+      34
+    );
+  }
+
+  triggerKaraokeSpotlight(x: number, y: number, nowSec: number) {
+    this.karaokeSpot = { x, y, until: nowSec + 4.4 };
+    this.particles.spawnBurst(x, y - 24, [0xffd166, 0xff4d8d, 0x38e8ff, 0xffffff], 18);
+  }
+
   spawnShootingStar() {
     this.shootingStars.push({
-      x: 160 + Math.random() * 940,
+      x: 160 + Math.random() * (ROOM_WIDTH - 480),
       y: 6 + Math.random() * 18,
       vx: 165 + Math.random() * 70,
       vy: 34 + Math.random() * 18,
@@ -137,9 +162,12 @@ export class LightingFX {
     });
   }
 
-  triggerCameraFlash(x: number, y: number) {
-    this.flashAlpha = 0.72;
+  triggerCameraFlash(x: number, y: number, nowSec?: number) {
+    this.flashAlpha = 0.62;
     this.particles.spawnBurst(x, y - 18, [0xffffff, 0x38e8ff, 0xff85c0, 0xffd166], 18);
+    if (nowSec !== undefined) {
+      this.photoFrame = { x, y, until: nowSec + 2.4 };
+    }
   }
 
   spawnEnlightenment(x: number, y: number) {
@@ -255,16 +283,17 @@ export class LightingFX {
       vg.circle(LANDMARKS.saatKulesiX, LANDMARKS.saatKulesiClockY, 7).fill({ color: 0xfff6cc, alpha: clockPulse });
       vg.rect(LANDMARKS.saatKulesiX - 1, 1, 3, 3).fill({ color: 0xff4d8d, alpha: 0.45 + 0.45 * Math.sin(t * 4.0) });
 
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 30; i++) {
         const wx = 26 + i * 64 + ((i * 19) % 22);
-        if (wx > 565 && wx < 1120) continue;
+        if (wx >= ROOM_WIDTH - 24 || (wx > LANDMARKS.saatKulesiX - 74 && wx < LANDMARKS.bridgeEndX)) continue;
         const wy = 48 + ((i * 7) % 24);
         const col = i % 5 === 0 ? 0x38e8ff : i % 7 === 0 ? 0xff85c0 : 0xffd166;
         vg.rect(wx, wy, 2, 2).fill({ color: col, alpha: 0.25 + 0.55 * (Math.sin(t * 2.4 + i * 1.7) * 0.5 + 0.5) });
       }
 
-      for (let i = 0; i < 28; i++) {
-        const wx = 30 + i * 50 + Math.sin(t * 1.6 + i * 1.9) * 5;
+      for (let i = 0; i < 36; i++) {
+        const wx = 30 + i * 52 + Math.sin(t * 1.6 + i * 1.9) * 5;
+        if (wx >= ROOM_WIDTH - 24) continue;
         const wy = 86 + (i % 4) * 4;
         const col =
           Math.abs(wx - LANDMARKS.moonX) < 36
@@ -275,6 +304,20 @@ export class LightingFX {
                 ? 0xffd166
                 : 0x38e8ff;
         vg.rect(Math.round(wx), wy, 8, 1.5).fill({ color: col, alpha: 0.25 + 0.35 * (Math.sin(t * 3 + i * 2.1) * 0.5 + 0.5) });
+      }
+
+      // Terrace firepit flickering flame embers
+      const fpx = LANDMARKS.firepitX;
+      const fpy = LANDMARKS.firepitY;
+      vg.circle(fpx, fpy - 2, 11 + Math.sin(t * 9) * 2.5).fill({ color: 0xff9800, alpha: 0.22 });
+      for (let e = 0; e < 3; e++) {
+        const prog = (t * 0.9 + e * 0.33) % 1;
+        vg.rect(
+          Math.round(fpx - 5 + Math.sin(t * 4 + e * 2.1) * 5 + e * 3),
+          Math.round(fpy - 6 - prog * 18),
+          2,
+          2
+        ).fill({ color: e % 2 === 0 ? 0xffd166 : 0xff5722, alpha: (1 - prog) * 0.85 });
       }
 
       const sIdx = Math.floor(t * 6.5);
@@ -321,6 +364,49 @@ export class LightingFX {
         fl.rect(lx - 2, LANDMARKS.fairyY - 1 + droop, 6, 6).fill({ color: col, alpha: glow * 0.25 });
         fl.rect(lx, LANDMARKS.fairyY + 1 + droop, 2, 2).fill({ color: col, alpha: 0.8 + glow * 0.2 });
       }
+    }
+
+    // 8b. Karaoke spotlight beam + Polaroid sparkle frame
+    const hasKaraoke = this.karaokeSpot != null && t < this.karaokeSpot.until;
+    const hasPhoto = this.photoFrame != null && t < this.photoFrame.until;
+    if (hasKaraoke || hasPhoto) {
+      const sg = this.stageFxGfx;
+      sg.clear();
+      if (hasKaraoke && this.karaokeSpot) {
+        const rem = this.karaokeSpot.until - t;
+        const fade = Math.min(1, rem / 0.8);
+        const pulse = 0.78 + 0.22 * Math.sin(t * 7);
+        const kx = this.karaokeSpot.x;
+        const ky = this.karaokeSpot.y;
+        sg.moveTo(kx - 10, ky - 110)
+          .lineTo(kx + 10, ky - 110)
+          .lineTo(kx + 38, ky + 6)
+          .lineTo(kx - 38, ky + 6)
+          .closePath()
+          .fill({ color: 0xffd166, alpha: 0.16 * fade * pulse })
+          .ellipse(kx, ky + 2, 30, 12)
+          .stroke({ color: 0xff4d8d, width: 2.5, alpha: 0.85 * fade })
+          .ellipse(kx, ky + 2, 22, 8)
+          .fill({ color: 0x38e8ff, alpha: 0.2 * fade });
+      }
+      if (hasPhoto && this.photoFrame) {
+        const rem = this.photoFrame.until - t;
+        const fade = Math.min(1, rem / 0.6);
+        const px = this.photoFrame.x;
+        const py = this.photoFrame.y - 24;
+        sg.rect(px - 26, py - 30, 52, 60)
+          .stroke({ color: 0xffffff, width: 3, alpha: 0.92 * fade })
+          .rect(px - 23, py - 27, 46, 44)
+          .stroke({ color: 0x38e8ff, width: 1.5, alpha: 0.85 * fade })
+          .rect(px - 24, py + 19, 48, 9)
+          .fill({ color: 0xffffff, alpha: 0.85 * fade });
+      }
+      this.stageFxWasActive = true;
+    } else if (this.stageFxWasActive) {
+      this.stageFxGfx.clear();
+      this.stageFxWasActive = false;
+      this.karaokeSpot = null;
+      this.photoFrame = null;
     }
 
     // 9. Camera flash fade

@@ -1,4 +1,5 @@
 import '../styles/main.css';
+import { DISCO_THEME_NAMES } from '../../shared/constants';
 import { PixiWorld } from '../engine/PixiWorld';
 import { sfx } from '../engine/SoundFX';
 import { ChatFeed } from '../shared/ChatFeed';
@@ -44,11 +45,21 @@ async function bootstrap() {
     onJson: (msg) => {
       if (msg.t === 'snapshot') {
         world.setSnapshot(msg.players, null);
+        if (typeof msg.discoTheme === 'number') world.setDiscoTheme(msg.discoTheme, false);
       } else if (msg.t === 'ev') {
         world.applyControlEvent(msg);
       } else if (msg.t === 'beat') {
         world.triggerGlobalBeatDrop();
         showScreenToast(`💖 ${msg.by} BEAT DROP PATLATTI! 🎧`);
+      } else if (msg.t === 'confetti') {
+        world.triggerGlobalConfetti(msg.x, msg.y);
+        showScreenToast(`🎊 ${msg.by} konfeti patlattı!`);
+      } else if (msg.t === 'disco') {
+        world.setDiscoTheme(msg.theme, true);
+        showScreenToast(`🪩 ${msg.by} pist temasını değiştirdi: ${DISCO_THEME_NAMES[msg.theme] ?? 'Neon Club'}`);
+      } else if (msg.t === 'karaoke') {
+        world.triggerGlobalKaraoke(msg.id);
+        showScreenToast(`🎤 ${msg.by} karaoke sahnesinde!`);
       } else if (msg.t === 'chat') {
         world.showChatBubble(msg.id, msg.text);
         screenChat.append(msg.name, msg.text);

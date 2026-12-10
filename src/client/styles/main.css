@@ -1104,3 +1104,76 @@ canvas#roomCanvas {
   border-radius: 9px;
   cursor: pointer;
 }
+
+/* --- Study Room Chalkboard / Prefinal Memory Board Modal --- */
+.board-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 6, 20, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  pointer-events: auto;
+}
+
+.board-modal.hidden {
+  display: none;
+}
+
+.board-card {
+  width: min(400px, 100%);
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #14362b;
+  border: 3px solid #9c603c;
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 0 2px #4d2b1b inset;
+}
+
+.board-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffe382;
+}
+
+.board-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow-y: auto;
+  max-height: 44vh;
+  padding-right: 2px;
+}
+
+.board-note {
+  background: rgba(14, 24, 20, 0.56);
+  border-left: 3px solid #ffd166;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #f2f7f4;
+  word-break: break-word;
+}
+
+.board-note-author {
+  font-weight: 800;
+  color: #9effdb;
+  margin-right: 6px;
+}
+
+.board-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

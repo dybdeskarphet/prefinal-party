@@ -71,6 +71,22 @@ export class PlayerNet {
     this.client.sendJson({ t: 'beat' });
   }
 
+  sendConfetti() {
+    this.client.sendJson({ t: 'confetti' });
+  }
+
+  sendDiscoTheme() {
+    this.client.sendJson({ t: 'disco' });
+  }
+
+  sendKaraoke() {
+    this.client.sendJson({ t: 'karaoke' });
+  }
+
+  sendBoardPost(text: string) {
+    this.client.sendJson({ t: 'board_post', text });
+  }
+
   sendChat(text: string) {
     this.client.sendJson({ t: 'chat', text });
   }

@@ -1,7 +1,7 @@
 import { Mesh, MeshGeometry, Shader, Sprite, Texture, type Container } from 'pixi.js';
 import { DANCE_FLOOR } from '../../shared/roomMap';
 
-// Single-Quad (2-triangle) GPU Fragment Shader for the 720-tile LED Dance Floor + 60fps Heart Wave.
+// Single-Quad (2-triangle) GPU Fragment Shader for the LED Dance Floor + 60fps Heart Wave + 4 Disco Themes.
 // Portable GLSL ES 1.00 (WebGL1 + WebGL2 + Safari Metal/ANGLE compatible).
 const DANCE_VERT_GL = /* glsl */ `
   precision mediump float;
@@ -25,6 +25,7 @@ const DANCE_FRAG_GL = /* glsl */ `
   varying vec2 vUV;
 
   uniform float uBeat;
+  uniform float uTheme;
   uniform float uHeartActive;
   uniform float uWaveProg;
   uniform vec2 uGrid;
@@ -32,12 +33,38 @@ const DANCE_FRAG_GL = /* glsl */ `
 
   vec3 paletteColor(float idx) {
     float k = mod(floor(idx), 6.0);
-    if (k < 0.5) return vec3(0.298, 0.114, 0.420); // 0x4c1d6b
-    if (k < 1.5) return vec3(0.482, 0.173, 0.749); // 0x7b2cbf
-    if (k < 2.5) return vec3(0.788, 0.094, 0.431); // 0xc9186e
-    if (k < 3.5) return vec3(0.114, 0.306, 0.537); // 0x1d4e89
-    if (k < 4.5) return vec3(0.000, 0.545, 0.545); // 0x008b8b
-    return vec3(0.416, 0.173, 0.439);              // 0x6a2c70
+    if (uTheme < 0.5) {
+      // Theme 0: Neon Club (purple / rose / cyan)
+      if (k < 0.5) return vec3(0.298, 0.114, 0.420);
+      if (k < 1.5) return vec3(0.482, 0.173, 0.749);
+      if (k < 2.5) return vec3(0.788, 0.094, 0.431);
+      if (k < 3.5) return vec3(0.114, 0.306, 0.537);
+      if (k < 4.5) return vec3(0.000, 0.545, 0.545);
+      return vec3(0.416, 0.173, 0.439);
+    } else if (uTheme < 1.5) {
+      // Theme 1: Cyber Cyan (electric teal / deep blue / ice)
+      if (k < 0.5) return vec3(0.060, 0.320, 0.560);
+      if (k < 1.5) return vec3(0.000, 0.620, 0.740);
+      if (k < 2.5) return vec3(0.180, 0.860, 0.720);
+      if (k < 3.5) return vec3(0.140, 0.240, 0.640);
+      if (k < 4.5) return vec3(0.220, 0.760, 0.960);
+      return vec3(0.090, 0.450, 0.660);
+    } else if (uTheme < 2.5) {
+      // Theme 2: Golden Gala (amber / champagne / warm rose)
+      if (k < 0.5) return vec3(0.720, 0.420, 0.120);
+      if (k < 1.5) return vec3(0.950, 0.720, 0.220);
+      if (k < 2.5) return vec3(0.840, 0.280, 0.360);
+      if (k < 3.5) return vec3(0.540, 0.200, 0.360);
+      if (k < 4.5) return vec3(1.000, 0.840, 0.440);
+      return vec3(0.760, 0.360, 0.220);
+    }
+    // Theme 3: Rainbow Rave
+    if (k < 0.5) return vec3(0.960, 0.250, 0.450);
+    if (k < 1.5) return vec3(1.000, 0.600, 0.180);
+    if (k < 2.5) return vec3(0.960, 0.850, 0.220);
+    if (k < 3.5) return vec3(0.180, 0.860, 0.560);
+    if (k < 4.5) return vec3(0.200, 0.760, 0.980);
+    return vec3(0.680, 0.360, 0.960);
   }
 
   void main() {
@@ -57,8 +84,8 @@ const DANCE_FRAG_GL = /* glsl */ `
       float waveRadius = 0.25 + uWaveProg * 2.15;
       vec2 tileCenterPx = (cell + 0.5) * (uSize / uGrid);
       vec2 dfCenter = uSize * 0.5;
-      float nx = (tileCenterPx.x - dfCenter.x) / (118.0 * waveRadius);
-      float ny = -(tileCenterPx.y - dfCenter.y) / (108.0 * waveRadius);
+      float nx = (tileCenterPx.x - dfCenter.x) / (128.0 * waveRadius);
+      float ny = -(tileCenterPx.y - dfCenter.y) / (118.0 * waveRadius);
       float nx2 = nx * nx;
       float ny2 = ny * ny;
       float base = nx2 + ny2 - 1.0;
@@ -89,8 +116,12 @@ const DANCE_FRAG_GL = /* glsl */ `
   }
 `;
 
+const FALLBACK_TINTS = [0x4c1d6b, 0x008b8b, 0xd49a2a, 0xff4d8d] as const;
+
 export class DanceFloorShader {
   private shader: Shader | null = null;
+  private fallback: Sprite | null = null;
+  private theme = 0;
 
   constructor(targetLayer: Container) {
     try {
@@ -109,6 +140,7 @@ export class DanceFloorShader {
         resources: {
           danceUniforms: {
             uBeat: { value: 0, type: 'f32' },
+            uTheme: { value: 0, type: 'f32' },
             uHeartActive: { value: 0, type: 'f32' },
             uWaveProg: { value: 0, type: 'f32' },
             uGrid: { value: new Float32Array([DANCE_FLOOR.w / 16, DANCE_FLOOR.h / 16]), type: 'vec2<f32>' },
@@ -124,16 +156,23 @@ export class DanceFloorShader {
       fallback.position.set(DANCE_FLOOR.x, DANCE_FLOOR.y);
       fallback.width = DANCE_FLOOR.w;
       fallback.height = DANCE_FLOOR.h;
-      fallback.tint = 0x4c1d6b;
+      fallback.tint = FALLBACK_TINTS[0];
       fallback.alpha = 0.35;
       targetLayer.addChild(fallback);
+      this.fallback = fallback;
     }
+  }
+
+  setTheme(idx: number) {
+    this.theme = Math.max(0, Math.min(3, idx | 0));
+    if (this.fallback) this.fallback.tint = FALLBACK_TINTS[this.theme] ?? FALLBACK_TINTS[0];
   }
 
   update(beat: number, heartActive: boolean, waveProg: number) {
     if (!this.shader) return;
     const u = this.shader.resources.danceUniforms.uniforms;
     u.uBeat = beat;
+    u.uTheme = this.theme;
     u.uHeartActive = heartActive ? 1.0 : 0.0;
     u.uWaveProg = heartActive ? waveProg : 0.0;
   }

@@ -122,6 +122,20 @@
         </div>
       </div>
 
+      <div id="boardModal" class="board-modal hidden" role="dialog" aria-label="Prefinal Hatıra Panosu">
+        <div class="board-card">
+          <div class="board-head">
+            <span>📝 Prefinal Hatıra Panosu</span>
+            <button type="button" id="closeBoardBtn" class="mini-btn" style="padding:3px 9px;">✕</button>
+          </div>
+          <div id="boardNotes" class="board-notes"></div>
+          <form id="boardForm" class="board-form" autocomplete="off">
+            <input id="boardInput" class="chat-input" type="text" maxlength="72" placeholder="Panoya kısa bir not bırak..." />
+            <button type="submit" class="chat-send-btn">As</button>
+          </form>
+        </div>
+      </div>
+
       <div class="hud-bottom">
         <div id="dpad" class="joystick" aria-label="Hareket Kumandası">
           <div class="joy-ring"></div>

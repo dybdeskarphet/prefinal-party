@@ -1,9 +1,11 @@
 import '../styles/main.css';
 import {
+  DISCO_THEME_NAMES,
   ITEM_REGISTRY,
   getItemByIndex,
   sanitizeStyle,
   type CharacterStyle,
+  type HoldableItemId,
 } from '../../shared/constants';
 import type { FurnitureItem } from '../../shared/roomMap';
 import { PixiWorld } from '../engine/PixiWorld';
@@ -26,6 +28,47 @@ const VISTA_QUOTES = [
   '🌠 Yıldız kaydı! Finalden AA dileği tutuldu!',
   '🌙 Teras esintisi ve şehir ışıkları iyi geldi...',
 ];
+
+const TAVLA_QUOTES = [
+  '🎲 Düşeş! (6-6) Masayı süpürdün!',
+  '🎲 Hepyek! (1-1) Sağlık olsun...',
+  '🀄 Okey attın! Taşlar havada uçuştu!',
+  '🎲 Kapı aldın, rakip kırıldı!',
+];
+
+const DART_QUOTES = [
+  '🎯 BULLSEYE! Tam 50 puan!',
+  '🎯 Triple 20! 60 puan geldi!',
+  '🎯 180! Profesyonel atış!',
+  '🎯 Kenardan sıyırdı ama stil 10/10!',
+];
+
+const POOL_QUOTES = [
+  '🎱 8 Numara köşe cebine girdi!',
+  '🎱 Müthiş bant vuruşu! Masa alkışlıyor!',
+  '🎱 Çift top birden girdi!',
+];
+
+const FOOSBALL_QUOTES = [
+  '⚽ GOOOL! 90\'a takıldı!',
+  '⚽ Kaleci kurtardı, kontratak!',
+  '⚽ Fırfır yasak ama efsane gol!',
+];
+
+const GACHA_COMMON_POOL: readonly HoldableItemId[] = [
+  'cocktail',
+  'soda',
+  'pizza',
+  'glowstick',
+  'leblebi',
+  'seytan_gulduren',
+  'coffee',
+  'tea',
+];
+
+function pickRandom<T>(arr: readonly T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
 
 interface SavedSession {
   name?: string;
@@ -92,6 +135,8 @@ async function bootstrap() {
         sessionToken = msg.token;
         saveSession({ name: playerName, token: sessionToken, style: ui.style });
         world.setSnapshot(msg.players, msg.id);
+        if (typeof msg.discoTheme === 'number') world.setDiscoTheme(msg.discoTheme, false);
+        if (msg.boardNotes) ui.setBoardNotes(msg.boardNotes);
         ui.enterRoom();
         return;
       }
@@ -110,6 +155,36 @@ async function bootstrap() {
       if (msg.t === 'beat_cd') {
         const sec = Math.max(1, Math.ceil(msg.remainMs / 1000));
         ui.showToast(`⏳ Beat Drop için ${sec} sn bekle!`);
+        return;
+      }
+
+      if (msg.t === 'confetti') {
+        world.triggerGlobalConfetti(msg.x, msg.y);
+        ui.showToast(`🎊 ${msg.by} konfeti patlattı!`);
+        return;
+      }
+
+      if (msg.t === 'confetti_cd') {
+        const sec = Math.max(1, Math.ceil(msg.remainMs / 1000));
+        ui.showToast(`⏳ Konfeti için ${sec} sn bekle!`);
+        return;
+      }
+
+      if (msg.t === 'disco') {
+        world.setDiscoTheme(msg.theme, true);
+        const themeName = DISCO_THEME_NAMES[msg.theme] ?? 'Neon Club';
+        ui.showToast(`🪩 ${msg.by} pisti "${themeName}" moduna aldı!`);
+        return;
+      }
+
+      if (msg.t === 'karaoke') {
+        world.triggerGlobalKaraoke(msg.id);
+        ui.showToast(`🎤 ${msg.by} karaoke sahnesinde!`);
+        return;
+      }
+
+      if (msg.t === 'board') {
+        ui.setBoardNotes(msg.notes);
         return;
       }
 
@@ -158,27 +233,69 @@ async function bootstrap() {
       return;
     }
 
-    // 3. Global Beat Drop (10s server cooldown, synced heart shockwave to everyone!)
+    // 3. Global synced venue actions (server-validated & spam-protected)
     if (kind === 'dj_drop') {
       net.sendBeatDrop();
       return;
     }
+    if (kind === 'confetti') {
+      net.sendConfetti();
+      return;
+    }
+    if (kind === 'disco_theme') {
+      net.sendDiscoTheme();
+      return;
+    }
+    if (kind === 'karaoke') {
+      net.sendKaraoke();
+      return;
+    }
+    if (kind === 'memory_board') {
+      ui.openBoardModal();
+      return;
+    }
 
-    // 4. Purely client-side prop interactions (ZERO server traffic!)
+    // 4. Surprise Gacha Machine (14% chance for rare Golden Cup!)
+    if (kind === 'gacha') {
+      const isRare = Math.random() < 0.14;
+      const itemId: HoldableItemId = isRare ? 'golden_cup' : pickRandom(GACHA_COMMON_POOL);
+      const item = ITEM_REGISTRY[itemId];
+      world.playLocalPropFX(kind, prop, isRare ? 1 : 0);
+      world.setLocalHeldItemOptimistic(item.index);
+      net.sendHoldItem(item.index);
+      ui.showToast(isRare ? item.pickupToast : `🎰 Sürpriz: ${item.icon} ${item.name} çıktı!`);
+      return;
+    }
+
+    // 5. Purely client-side prop interactions (ZERO server traffic!)
+    if (kind === 'play_jukebox') {
+      const curIdx = trackIdx;
+      trackIdx += 1;
+      world.playLocalPropFX(kind, prop, curIdx);
+      ui.showToast(JUKEBOX_TRACKS[curIdx % JUKEBOX_TRACKS.length]);
+      return;
+    }
+
     world.playLocalPropFX(kind, prop);
     if (kind === 'enlighten_snail') {
       ui.showEnlightenmentPopup();
     } else if (kind === 'play_arcade') {
       const score = 1200 + Math.floor(Math.random() * 880) * 10;
       ui.showToast(`🕹️ YENİ REKOR: ${score} PUAN!`);
-    } else if (kind === 'play_jukebox') {
-      const track = JUKEBOX_TRACKS[trackIdx % JUKEBOX_TRACKS.length];
-      trackIdx += 1;
-      ui.showToast(track);
-    } else if (kind === 'take_photo') {
-      ui.showToast('📸 Flaş patladı! Harika poz!');
+    } else if (kind === 'take_photo' || kind === 'photo_arch') {
+      ui.showToast(kind === 'photo_arch' ? '📸 Neon kemerde efsane kare!' : '📸 Polaroid flaş patladı!');
+    } else if (kind === 'warm_firepit') {
+      ui.showToast('🔥 Teras ateşi içini ısıttı!');
+    } else if (kind === 'play_tavla') {
+      ui.showToast(pickRandom(TAVLA_QUOTES));
+    } else if (kind === 'play_darts') {
+      ui.showToast(pickRandom(DART_QUOTES));
+    } else if (kind === 'play_pool') {
+      ui.showToast(pickRandom(POOL_QUOTES));
+    } else if (kind === 'play_foosball') {
+      ui.showToast(pickRandom(FOOSBALL_QUOTES));
     } else if (kind === 'admire_view') {
-      ui.showToast(VISTA_QUOTES[Math.floor(Math.random() * VISTA_QUOTES.length)]);
+      ui.showToast(pickRandom(VISTA_QUOTES));
     }
   }
 
@@ -238,6 +355,11 @@ async function bootstrap() {
     onChat: (text) => {
       if (!joined) return;
       net.sendChat(text);
+    },
+    onBoardPost: (text) => {
+      if (!joined) return;
+      net.sendBoardPost(text);
+      ui.showToast('📝 Notun hatıra panosuna asıldı!');
     },
   });
 

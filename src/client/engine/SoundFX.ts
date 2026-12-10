@@ -144,14 +144,49 @@ class SoundFX {
     setTimeout(() => this.zzfx(0.16, 660, 0.004, 0.04, 0.14, 'sine', 1.5), 65);
   }
 
-  playJukebox() {
-    this.zzfx(0.16, 392, 0.005, 0.06, 0.18, 'triangle', 0, 196, 0.07);
-    setTimeout(() => this.zzfx(0.15, 587, 0.005, 0.06, 0.2, 'sine', 0, 196, 0.07), 110);
+  playJukebox(trackIdx = 0) {
+    const patterns: [number, number, number][] = [
+      [392, 587, 784],    // Synthwave
+      [330, 440, 659],    // Lo-Fi
+      [440, 554, 659],    // Neon Groove
+      [523, 659, 784],    // Midnight Club
+    ];
+    const p = patterns[Math.abs(trackIdx) % patterns.length];
+    this.zzfx(0.15, p[0], 0.005, 0.06, 0.14, 'triangle', 0, p[1] - p[0], 0.06);
+    setTimeout(() => this.zzfx(0.15, p[1], 0.005, 0.06, 0.16, 'sine', 0, p[2] - p[1], 0.06), 110);
   }
 
   playBeatDrop() {
     this.zzfx(0.24, 130, 0.005, 0.12, 0.28, 'sine', -0.4);
     setTimeout(() => this.zzfx(0.16, 440, 0.004, 0.08, 0.18, 'triangle', 3.0), 80);
+  }
+
+  playConfetti() {
+    this.zzfx(0.2, 680, 0.002, 0.03, 0.08, 'square', -3.2);
+    setTimeout(() => this.zzfx(0.17, 523, 0.004, 0.05, 0.16, 'triangle', 1.6, 261, 0.05), 60);
+  }
+
+  playKaraoke() {
+    this.zzfx(0.16, 440, 0.01, 0.08, 0.16, 'sine', 0.4, 110, 0.08);
+    setTimeout(() => this.zzfx(0.16, 587, 0.01, 0.09, 0.2, 'triangle', 0.3, 147, 0.08), 110);
+  }
+
+  playDiscoSwitch() {
+    this.zzfx(0.16, 620, 0.003, 0.03, 0.1, 'sine', 2.8, 220, 0.04);
+  }
+
+  playGacha(isRare: boolean) {
+    if (isRare) {
+      this.playEnlightenment();
+      return;
+    }
+    this.zzfx(0.16, 380, 0.003, 0.04, 0.08, 'square', 1.8);
+    setTimeout(() => this.zzfx(0.18, 620, 0.004, 0.05, 0.14, 'triangle', 1.2, 240, 0.05), 95);
+  }
+
+  playGameHit() {
+    this.zzfx(0.17, 340, 0.002, 0.02, 0.06, 'triangle', 2.4);
+    setTimeout(() => this.zzfx(0.15, 680, 0.003, 0.03, 0.09, 'sine', 0.8), 65);
   }
 
   playEnlightenment() {

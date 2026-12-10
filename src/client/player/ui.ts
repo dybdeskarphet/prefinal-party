@@ -6,6 +6,7 @@ import {
   type CharacterStyle,
   type EmoteId,
 } from '../../shared/constants';
+import type { BoardNote } from '../../shared/protocol';
 import type { FurnitureItem } from '../../shared/roomMap';
 import { sfx } from '../engine/SoundFX';
 import type { SpriteAtlas } from '../engine/SpriteAtlas';
@@ -22,6 +23,7 @@ export interface PlayerUICallbacks {
   onPropAction: (prop: FurnitureItem) => void;
   onConsumeHeldItem: () => void;
   onChat: (text: string) => void;
+  onBoardPost: (text: string) => void;
 }
 
 export class PlayerUI {
@@ -44,6 +46,10 @@ export class PlayerUI {
   readonly muteBtn = document.getElementById('muteBtn') as HTMLButtonElement;
   readonly chatBar = document.getElementById('chatBar') as HTMLFormElement;
   readonly chatInput = document.getElementById('chatInput') as HTMLInputElement;
+  readonly boardModal = document.getElementById('boardModal') as HTMLElement;
+  readonly boardNotesEl = document.getElementById('boardNotes') as HTMLElement;
+  readonly boardForm = document.getElementById('boardForm') as HTMLFormElement;
+  readonly boardInput = document.getElementById('boardInput') as HTMLInputElement;
 
   private chatFeed: ChatFeed;
   private picker: StylePicker;
@@ -182,15 +188,35 @@ export class PlayerUI {
 
     window.addEventListener('keydown', (e) => {
       if (!this.joinOverlay.classList.contains('hidden')) return;
-      if (e.key === 'Escape' && !this.chatBar.classList.contains('hidden')) {
+      if (e.key === 'Escape' && !this.boardModal.classList.contains('hidden')) {
+        this.boardModal.classList.add('hidden');
+      } else if (e.key === 'Escape' && !this.chatBar.classList.contains('hidden')) {
         closeChat();
-      } else if (e.key === 'Enter' && this.chatBar.classList.contains('hidden')) {
+      } else if (
+        e.key === 'Enter' &&
+        this.chatBar.classList.contains('hidden') &&
+        this.boardModal.classList.contains('hidden')
+      ) {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON') {
           e.preventDefault();
           openChat();
         }
       }
+    });
+
+    document.getElementById('closeBoardBtn')!.addEventListener('click', () => {
+      this.boardModal.classList.add('hidden');
+    });
+    this.boardModal.addEventListener('click', (e) => {
+      if (e.target === this.boardModal) this.boardModal.classList.add('hidden');
+    });
+    this.boardForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = this.boardInput.value.trim();
+      if (!text) return;
+      this.cb.onBoardPost(text);
+      this.boardInput.value = '';
     });
 
     this.interactBtn.addEventListener('click', () => this.triggerInteract());
@@ -218,6 +244,27 @@ export class PlayerUI {
 
   appendChatMessage(name: string, text: string, isSelf: boolean) {
     this.chatFeed.append(name, text, isSelf);
+  }
+
+  openBoardModal() {
+    this.boardModal.classList.remove('hidden');
+    this.boardInput.focus();
+  }
+
+  setBoardNotes(notes: readonly BoardNote[]) {
+    this.boardNotesEl.innerHTML = '';
+    for (const n of notes) {
+      const row = document.createElement('div');
+      row.className = 'board-note';
+      const author = document.createElement('span');
+      author.className = 'board-note-author';
+      author.textContent = `${n.by}:`;
+      const body = document.createElement('span');
+      body.textContent = n.text;
+      row.appendChild(author);
+      row.appendChild(body);
+      this.boardNotesEl.appendChild(row);
+    }
   }
 
   showEnlightenmentPopup() {
