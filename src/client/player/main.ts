@@ -48,6 +48,7 @@ async function bootstrap() {
   let joined = false;
   let localPlayerId: number | null = null;
   let autoReconnecting = false;
+  let activeBuildId: string | null = null;
   const propCycleCounters = new Map<string, number>();
   let styleSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -72,6 +73,13 @@ async function bootstrap() {
       }
 
       if (msg.t === 'welcome') {
+        if (msg.buildId) {
+          if (activeBuildId && activeBuildId !== msg.buildId) {
+            window.location.reload();
+            return;
+          }
+          activeBuildId = msg.buildId;
+        }
         joined = true;
         localPlayerId = msg.id;
         autoReconnecting = false;

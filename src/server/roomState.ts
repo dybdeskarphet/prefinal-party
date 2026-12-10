@@ -41,6 +41,7 @@ import {
   type MovedEntry,
 } from '../shared/protocol';
 import { isCaptchaValid, sanitizeName } from './auth';
+import { BUILD_ID } from './config';
 import { gameLog } from './logger';
 import { censorText } from './profanity';
 
@@ -230,6 +231,7 @@ export class RoomState {
         players: this.getSnapshot(),
         discoTheme: this.discoTheme,
         boardNotes: this.boardNotes,
+        buildId: BUILD_ID,
       })
     );
     gameLog.log('SCREEN', `Projector connected [online=${this.players.size}]`);
@@ -309,6 +311,7 @@ export class RoomState {
           players: this.getSnapshot(),
           discoTheme: this.discoTheme,
           boardNotes: this.boardNotes,
+          buildId: BUILD_ID,
         })
       );
       gameLog.log('JOIN', `#${p.id} ${p.name} resumed active session [online=${this.players.size}]`);
@@ -380,6 +383,7 @@ export class RoomState {
         players: this.getSnapshot(),
         discoTheme: this.discoTheme,
         boardNotes: this.boardNotes,
+        buildId: BUILD_ID,
       })
     );
     const joinKind = savedSession ? 'reconnected' : 'joined';

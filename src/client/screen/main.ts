@@ -26,6 +26,7 @@ async function bootstrap() {
   const screenWishList = document.getElementById('screenWishList') as HTMLElement;
   const muteBtn = document.getElementById('btnScreenMute') as HTMLButtonElement;
   let boardNotes: BoardNote[] = [];
+  let activeBuildId: string | null = null;
 
   const world = new PixiWorld('full');
   await world.init(canvas);
@@ -47,6 +48,13 @@ async function bootstrap() {
     onBinaryTick: (tick) => world.applyBinaryTick(tick),
     onJson: (msg) => {
       if (msg.t === 'snapshot') {
+        if (msg.buildId) {
+          if (activeBuildId && activeBuildId !== msg.buildId) {
+            window.location.reload();
+            return;
+          }
+          activeBuildId = msg.buildId;
+        }
         world.setSnapshot(msg.players, null);
         if (typeof msg.discoTheme === 'number') world.setDiscoTheme(msg.discoTheme, false);
         boardNotes = msg.boardNotes ?? [];

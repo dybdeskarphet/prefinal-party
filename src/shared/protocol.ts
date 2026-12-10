@@ -46,8 +46,8 @@ export type ClientMessage =
 // --- Server -> Client JSON Control Messages ---
 export type ServerJsonMessage =
   | { t: 'auth_error'; error: string }
-  | { t: 'snapshot'; players: PlayerPublic[]; discoTheme?: number; boardNotes?: BoardNote[] }
-  | { t: 'welcome'; id: number; token: string; players: PlayerPublic[]; discoTheme?: number; boardNotes?: BoardNote[] }
+  | { t: 'snapshot'; players: PlayerPublic[]; discoTheme?: number; boardNotes?: BoardNote[]; buildId?: string }
+  | { t: 'welcome'; id: number; token: string; players: PlayerPublic[]; discoTheme?: number; boardNotes?: BoardNote[]; buildId?: string }
   | { t: 'join_error'; field: 'captcha' | 'name' | 'general'; error: string }
   | { t: 'kicked'; reason: string }
   | { t: 'beat'; by: string }

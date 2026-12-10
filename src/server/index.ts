@@ -29,15 +29,21 @@ async function serveStatic(pathname: string): Promise<Response> {
     if (await file.exists()) {
       const ext = path.extname(safePath);
       const isHashedBundle = rel.startsWith('/assets/') && /-[A-Za-z0-9_-]{6,}\.[a-z0-9]+$/i.test(rel);
-      const cacheControl = isHashedBundle
-        ? 'public, max-age=31536000, immutable'
-        : 'no-store';
-      return new Response(file, {
-        headers: {
-          'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-          'Cache-Control': cacheControl,
-        },
-      });
+      const headers: Record<string, string> = {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      };
+      if (isHashedBundle) {
+        headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+      } else {
+        // Prevent browser, Caddy, and Cloudflare Edge from caching entry HTML across deploys
+        headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0';
+        headers['Pragma'] = 'no-cache';
+        headers['Expires'] = '0';
+        headers['CDN-Cache-Control'] = 'no-store';
+        headers['Cloudflare-CDN-Cache-Control'] = 'no-store';
+        headers['Surrogate-Control'] = 'no-store';
+      }
+      return new Response(file, { headers });
     }
   }
 

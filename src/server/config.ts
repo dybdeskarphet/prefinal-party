@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
@@ -12,6 +13,21 @@ export const SESSION_SECRET = crypto.randomBytes(32);
 
 export const IS_DEFAULT_SCREEN_PASSWORD =
   !process.env.SCREEN_PASSWORD || process.env.SCREEN_PASSWORD === 'change-me-before-party';
+
+function computeBuildId(): string {
+  try {
+    const hash = crypto.createHash('sha256');
+    for (const file of ['index.html', 'screen.html']) {
+      const p = path.join(DIST_DIR, file);
+      if (fs.existsSync(p)) hash.update(fs.readFileSync(p));
+    }
+    return hash.digest('hex').slice(0, 10);
+  } catch {
+    return 'dev';
+  }
+}
+
+export const BUILD_ID = computeBuildId();
 
 export const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
