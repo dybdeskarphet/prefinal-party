@@ -1,6 +1,7 @@
 import '../styles/main.css';
 import { PixiWorld } from '../engine/PixiWorld';
 import { sfx } from '../engine/SoundFX';
+import { ChatFeed } from '../shared/ChatFeed';
 import { ScreenNet } from './net';
 
 async function bootstrap() {
@@ -14,7 +15,7 @@ async function bootstrap() {
   const screenDot = document.getElementById('screenDot') as HTMLElement;
   const screenCount = document.getElementById('screenCount') as HTMLElement;
   const screenToast = document.getElementById('screenToast') as HTMLElement;
-  const screenChatFeed = document.getElementById('screenChatFeed') as HTMLElement;
+  const screenChat = new ChatFeed(document.getElementById('screenChatFeed') as HTMLElement, 6, 18_000);
   const qrCard = document.getElementById('qrCard') as HTMLElement;
   const qrBox = document.getElementById('qrBox') as HTMLElement;
   const qrUrlLabel = document.getElementById('qrUrlLabel') as HTMLElement;
@@ -31,27 +32,6 @@ async function bootstrap() {
     screenToast.classList.remove('hidden');
     if (screenToastTimer) clearTimeout(screenToastTimer);
     screenToastTimer = setTimeout(() => screenToast.classList.add('hidden'), 3000);
-  }
-
-  function appendScreenChat(name: string, text: string) {
-    const row = document.createElement('div');
-    row.className = 'chat-line';
-    const who = document.createElement('span');
-    who.className = 'chat-author';
-    who.textContent = `${name}: `;
-    const body = document.createElement('span');
-    body.className = 'chat-text';
-    body.textContent = text;
-    row.appendChild(who);
-    row.appendChild(body);
-    screenChatFeed.appendChild(row);
-    while (screenChatFeed.children.length > 6) {
-      screenChatFeed.removeChild(screenChatFeed.firstChild!);
-    }
-    setTimeout(() => {
-      row.classList.add('fading');
-      setTimeout(() => row.remove(), 500);
-    }, 18_000);
   }
 
   const net = new ScreenNet({
@@ -71,7 +51,7 @@ async function bootstrap() {
         showScreenToast(`💖 ${msg.by} BEAT DROP PATLATTI! 🎧`);
       } else if (msg.t === 'chat') {
         world.showChatBubble(msg.id, msg.text);
-        appendScreenChat(msg.name, msg.text);
+        screenChat.append(msg.name, msg.text);
       }
     },
   });

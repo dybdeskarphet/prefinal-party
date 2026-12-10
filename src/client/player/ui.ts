@@ -1,45 +1,18 @@
 import {
   EMOTES,
   EMOTE_COOLDOWN_MS,
-  HAIR_COLORS,
-  HAIR_LABELS,
-  HAIR_STYLES,
   INTERACT_COOLDOWN_MS,
-  OUTFIT_COLORS,
-  OUTFIT_LABELS,
-  OUTFIT_STYLES,
-  SKIN_TONES,
   getItemByIndex,
-  type BodyType,
   type CharacterStyle,
   type EmoteId,
-  type HairStyle,
-  type OutfitStyle,
 } from '../../shared/constants';
 import type { FurnitureItem } from '../../shared/roomMap';
 import { sfx } from '../engine/SoundFX';
 import type { SpriteAtlas } from '../engine/SpriteAtlas';
+import { ChatFeed } from '../shared/ChatFeed';
+import { StylePicker, createRandomStyle } from './StylePicker';
 
-const FEMININE_OUTFITS: readonly OutfitStyle[] = ['dress', 'gown', 'skirt', 'crop_jeans', 'overalls', 'leather', 'varsity', 'turtleneck', 'tuxedo', 'hoodie'];
-const FEMININE_HAIRS: readonly HairStyle[] = ['long', 'bob', 'ponytail', 'bun', 'braids', 'poof', 'headphones'];
-const CLASSIC_OUTFITS: readonly OutfitStyle[] = ['suit', 'tuxedo', 'vest', 'shirt', 'varsity', 'leather', 'turtleneck', 'hoodie', 'jacket', 'overalls'];
-const CLASSIC_HAIRS: readonly HairStyle[] = ['sidepart', 'quiff', 'short', 'buzz', 'poof', 'cap', 'headphones', 'long', 'bun'];
-
-function randomFrom<T>(arr: readonly T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
-export function createRandomStyle(bodyType?: BodyType): CharacterStyle {
-  const bt: BodyType = bodyType ?? (Math.random() < 0.5 ? 'feminine' : 'classic');
-  return {
-    bodyType: bt,
-    outfitStyle: randomFrom(bt === 'feminine' ? FEMININE_OUTFITS : CLASSIC_OUTFITS),
-    outfitColor: randomFrom(OUTFIT_COLORS),
-    skinTone: randomFrom(SKIN_TONES),
-    hairStyle: randomFrom(bt === 'feminine' ? FEMININE_HAIRS : CLASSIC_HAIRS),
-    hairColor: randomFrom(HAIR_COLORS),
-  };
-}
+export { createRandomStyle };
 
 export interface PlayerUICallbacks {
   onSubmitJoin: (name: string, captcha: string, style: CharacterStyle) => void;
@@ -57,8 +30,6 @@ export class PlayerUI {
   readonly nameInput = document.getElementById('nameInput') as HTMLInputElement;
   readonly captchaInput = document.getElementById('captchaInput') as HTMLInputElement;
   readonly joinError = document.getElementById('joinError') as HTMLElement;
-  readonly avatarPreview = document.getElementById('avatarPreview') as HTMLCanvasElement;
-  readonly livePreview = document.getElementById('livePreview') as HTMLCanvasElement;
 
   readonly hud = document.getElementById('hud') as HTMLElement;
   readonly connDot = document.getElementById('connDot') as HTMLElement;
@@ -71,27 +42,11 @@ export class PlayerUI {
   readonly emoteBar = document.getElementById('emoteBar') as HTMLElement;
   readonly stylePopover = document.getElementById('stylePopover') as HTMLElement;
   readonly muteBtn = document.getElementById('muteBtn') as HTMLButtonElement;
-  readonly chatFeed = document.getElementById('chatFeed') as HTMLElement;
   readonly chatBar = document.getElementById('chatBar') as HTMLFormElement;
   readonly chatInput = document.getElementById('chatInput') as HTMLInputElement;
 
-  private outfitSwatches = document.getElementById('outfitSwatches') as HTMLElement;
-  private hairSwatches = document.getElementById('hairSwatches') as HTMLElement;
-  private skinSwatches = document.getElementById('skinSwatches') as HTMLElement;
-  private outfitChips = document.getElementById('outfitChips') as HTMLElement;
-  private hairChips = document.getElementById('hairChips') as HTMLElement;
-
-  private liveSwatches = document.getElementById('liveSwatches') as HTMLElement;
-  private liveHairSwatches = document.getElementById('liveHairSwatches') as HTMLElement;
-  private liveSkinSwatches = document.getElementById('liveSkinSwatches') as HTMLElement;
-  private liveOutfitChips = document.getElementById('liveOutfitChips') as HTMLElement;
-  private liveHairChips = document.getElementById('liveHairChips') as HTMLElement;
-
-  private btnBodyFem = document.getElementById('btnBodyFeminine') as HTMLButtonElement;
-  private btnBodyCls = document.getElementById('btnBodyClassic') as HTMLButtonElement;
-  private liveBodyFem = document.getElementById('liveBodyFeminine') as HTMLButtonElement;
-  private liveBodyCls = document.getElementById('liveBodyClassic') as HTMLButtonElement;
-
+  private chatFeed: ChatFeed;
+  private picker: StylePicker;
   private emoteBtns: HTMLButtonElement[] = [];
   private lastEmoteAt = 0;
   private lastInteractAt = 0;
@@ -102,83 +57,56 @@ export class PlayerUI {
   private nearbyTarget: { id: number; name: string } | null = null;
   private nearbyProp: FurnitureItem | null = null;
 
-  style: CharacterStyle;
   private atlas: SpriteAtlas;
   private cb: PlayerUICallbacks;
-  private previewTimer: ReturnType<typeof setInterval> | null = null;
-  private previewStepIdx = 0;
 
   constructor(atlas: SpriteAtlas, initialName: string, initialStyle: CharacterStyle, cb: PlayerUICallbacks) {
     this.atlas = atlas;
-    this.style = { ...initialStyle };
     this.cb = cb;
 
     if (initialName) this.nameInput.value = initialName;
 
-    // Build all direct visual pickers (Join Card + Live Style Popover)
-    this.buildSwatchList(this.outfitSwatches, OUTFIT_COLORS, 'outfitColor', false);
-    this.buildSwatchList(this.hairSwatches, HAIR_COLORS, 'hairColor', false);
-    this.buildSwatchList(this.skinSwatches, SKIN_TONES, 'skinTone', false);
-    this.buildChipList(this.outfitChips, OUTFIT_STYLES, OUTFIT_LABELS, 'outfitStyle', false);
-    this.buildChipList(this.hairChips, HAIR_STYLES, HAIR_LABELS, 'hairStyle', false);
-
-    this.buildSwatchList(this.liveSwatches, OUTFIT_COLORS, 'outfitColor', true);
-    this.buildSwatchList(this.liveHairSwatches, HAIR_COLORS, 'hairColor', true);
-    this.buildSwatchList(this.liveSkinSwatches, SKIN_TONES, 'skinTone', true);
-    this.buildChipList(this.liveOutfitChips, OUTFIT_STYLES, OUTFIT_LABELS, 'outfitStyle', true);
-    this.buildChipList(this.liveHairChips, HAIR_STYLES, HAIR_LABELS, 'hairStyle', true);
+    this.chatFeed = new ChatFeed(document.getElementById('chatFeed') as HTMLElement, 4, 14_000);
+    this.picker = new StylePicker(
+      atlas,
+      initialStyle,
+      [
+        {
+          isVisible: () => !this.joinOverlay.classList.contains('hidden'),
+          previewCanvas: document.getElementById('avatarPreview') as HTMLCanvasElement,
+          btnFem: document.getElementById('btnBodyFeminine') as HTMLButtonElement,
+          btnCls: document.getElementById('btnBodyClassic') as HTMLButtonElement,
+          btnRandomize: document.getElementById('btnRandomize') as HTMLButtonElement,
+          outfitSwatches: document.getElementById('outfitSwatches') as HTMLElement,
+          hairSwatches: document.getElementById('hairSwatches') as HTMLElement,
+          skinSwatches: document.getElementById('skinSwatches') as HTMLElement,
+          outfitChips: document.getElementById('outfitChips') as HTMLElement,
+          hairChips: document.getElementById('hairChips') as HTMLElement,
+          live: false,
+        },
+        {
+          isVisible: () => !this.stylePopover.classList.contains('hidden'),
+          previewCanvas: document.getElementById('livePreview') as HTMLCanvasElement,
+          btnFem: document.getElementById('liveBodyFeminine') as HTMLButtonElement,
+          btnCls: document.getElementById('liveBodyClassic') as HTMLButtonElement,
+          btnRandomize: document.getElementById('liveRandomize') as HTMLButtonElement,
+          outfitSwatches: document.getElementById('liveSwatches') as HTMLElement,
+          hairSwatches: document.getElementById('liveHairSwatches') as HTMLElement,
+          skinSwatches: document.getElementById('liveSkinSwatches') as HTMLElement,
+          outfitChips: document.getElementById('liveOutfitChips') as HTMLElement,
+          hairChips: document.getElementById('liveHairChips') as HTMLElement,
+          live: true,
+        },
+      ],
+      cb.onLiveStyleChange
+    );
 
     this.buildEmoteButtons();
     this.bindEvents();
-    this.syncActiveStates();
-    this.startPreviewLoop();
   }
 
-  private buildSwatchList(
-    container: HTMLElement,
-    colors: readonly string[],
-    prop: 'outfitColor' | 'hairColor' | 'skinTone',
-    live: boolean
-  ) {
-    container.innerHTML = '';
-    for (const color of colors) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'swatch';
-      btn.dataset.val = color;
-      btn.style.background = color;
-      btn.addEventListener('click', () => {
-        sfx.playUiTap();
-        this.style[prop] = color;
-        this.syncActiveStates();
-        if (live) this.cb.onLiveStyleChange({ ...this.style });
-      });
-      container.appendChild(btn);
-    }
-  }
-
-  private buildChipList<T extends string>(
-    container: HTMLElement,
-    items: readonly T[],
-    labels: Record<T, string>,
-    prop: 'outfitStyle' | 'hairStyle',
-    live: boolean
-  ) {
-    container.innerHTML = '';
-    for (const item of items) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'chip';
-      btn.dataset.val = item;
-      btn.textContent = labels[item];
-      btn.addEventListener('click', () => {
-        sfx.playUiTap();
-        (this.style[prop] as string) = item;
-        this.syncActiveStates();
-        if (live) this.cb.onLiveStyleChange({ ...this.style });
-      });
-      container.appendChild(btn);
-    }
+  get style(): CharacterStyle {
+    return this.picker.style;
   }
 
   private buildEmoteButtons() {
@@ -200,78 +128,15 @@ export class PlayerUI {
     }
   }
 
-  private setBodyType(bt: BodyType, live: boolean) {
-    sfx.playUiTap();
-    this.style.bodyType = bt;
-    if (bt === 'feminine' && !['dress', 'gown', 'skirt', 'crop_jeans', 'overalls'].includes(this.style.outfitStyle)) {
-      this.style.outfitStyle = 'dress';
-    }
-    if (bt === 'feminine' && (this.style.hairStyle === 'short' || this.style.hairStyle === 'quiff' || this.style.hairStyle === 'sidepart' || this.style.hairStyle === 'buzz')) {
-      this.style.hairStyle = 'long';
-    }
-    if (bt === 'classic' && ['dress', 'gown', 'skirt', 'crop_jeans'].includes(this.style.outfitStyle)) {
-      this.style.outfitStyle = 'suit';
-    }
-    if (bt === 'classic' && ['long', 'bob', 'ponytail', 'braids'].includes(this.style.hairStyle)) {
-      this.style.hairStyle = 'sidepart';
-    }
-    this.syncActiveStates();
-    if (live) this.cb.onLiveStyleChange({ ...this.style });
-  }
-
-  private syncActiveStates() {
-    const isFem = this.style.bodyType === 'feminine';
-    this.btnBodyFem.classList.toggle('active', isFem);
-    this.btnBodyCls.classList.toggle('active', !isFem);
-    this.liveBodyFem.classList.toggle('active', isFem);
-    this.liveBodyCls.classList.toggle('active', !isFem);
-
-    const mark = (container: HTMLElement, activeVal: string) => {
-      container.querySelectorAll<HTMLElement>('[data-val]').forEach((el) => {
-        el.classList.toggle('active', el.dataset.val === activeVal);
-      });
-    };
-
-    mark(this.outfitSwatches, this.style.outfitColor);
-    mark(this.liveSwatches, this.style.outfitColor);
-    mark(this.hairSwatches, this.style.hairColor);
-    mark(this.liveHairSwatches, this.style.hairColor);
-    mark(this.skinSwatches, this.style.skinTone);
-    mark(this.liveSkinSwatches, this.style.skinTone);
-    mark(this.outfitChips, this.style.outfitStyle);
-    mark(this.liveOutfitChips, this.style.outfitStyle);
-    mark(this.hairChips, this.style.hairStyle);
-    mark(this.liveHairChips, this.style.hairStyle);
-    this.renderVisiblePreview();
-  }
-
   private bindEvents() {
-    this.btnBodyFem.addEventListener('click', () => this.setBodyType('feminine', false));
-    this.btnBodyCls.addEventListener('click', () => this.setBodyType('classic', false));
-    this.liveBodyFem.addEventListener('click', () => this.setBodyType('feminine', true));
-    this.liveBodyCls.addEventListener('click', () => this.setBodyType('classic', true));
-
-    document.getElementById('btnRandomize')!.addEventListener('click', () => {
-      sfx.playUiTap();
-      this.style = createRandomStyle(this.style.bodyType);
-      this.syncActiveStates();
-    });
-
-    document.getElementById('liveRandomize')!.addEventListener('click', () => {
-      sfx.playUiTap();
-      this.style = createRandomStyle(this.style.bodyType);
-      this.syncActiveStates();
-      this.cb.onLiveStyleChange({ ...this.style });
-    });
-
     document.getElementById('openStyleBtn')!.addEventListener('click', () => {
       sfx.playUiTap();
       this.stylePopover.classList.toggle('hidden');
-      this.syncPreviewLoopState();
+      this.picker.syncPreviewLoop();
     });
     document.getElementById('closeStyleBtn')!.addEventListener('click', () => {
       this.stylePopover.classList.add('hidden');
-      this.syncPreviewLoopState();
+      this.picker.syncPreviewLoop();
     });
 
     this.muteBtn.addEventListener('click', () => {
@@ -282,7 +147,7 @@ export class PlayerUI {
     const openChat = () => {
       sfx.playUiTap();
       this.stylePopover.classList.add('hidden');
-      this.syncPreviewLoopState();
+      this.picker.syncPreviewLoop();
       this.chatBar.classList.remove('hidden');
       this.chatInput.focus();
     };
@@ -331,7 +196,6 @@ export class PlayerUI {
     this.interactBtn.addEventListener('click', () => this.triggerInteract());
     this.propBtn.addEventListener('click', () => this.triggerPropAction());
     this.consumeBtn.addEventListener('click', () => this.cb.onConsumeHeldItem());
-
     this.enlightenPopup.addEventListener('click', () => {
       this.enlightenPopup.classList.add('hidden');
     });
@@ -348,61 +212,12 @@ export class PlayerUI {
     });
   }
 
-  private renderVisiblePreview() {
-    const step = [0, 1, 0, 2][this.previewStepIdx & 3];
-    if (!this.joinOverlay.classList.contains('hidden')) {
-      this.atlas.renderCharacterPreview(this.avatarPreview, this.style, 0, step);
-    } else if (!this.stylePopover.classList.contains('hidden')) {
-      this.atlas.renderCharacterPreview(this.livePreview, this.style, 0, step);
-    }
-  }
-
-  private syncPreviewLoopState() {
-    const visible =
-      !this.joinOverlay.classList.contains('hidden') ||
-      !this.stylePopover.classList.contains('hidden');
-    if (visible && !this.previewTimer) {
-      this.renderVisiblePreview();
-      this.previewTimer = setInterval(() => {
-        this.previewStepIdx = (this.previewStepIdx + 1) & 3;
-        this.renderVisiblePreview();
-      }, 260);
-    } else if (!visible && this.previewTimer) {
-      clearInterval(this.previewTimer);
-      this.previewTimer = null;
-    }
-  }
-
-  private startPreviewLoop() {
-    this.syncPreviewLoopState();
-  }
-
   destroy() {
-    if (this.previewTimer) {
-      clearInterval(this.previewTimer);
-      this.previewTimer = null;
-    }
+    this.picker.destroy();
   }
 
   appendChatMessage(name: string, text: string, isSelf: boolean) {
-    const row = document.createElement('div');
-    row.className = isSelf ? 'chat-line self' : 'chat-line';
-    const who = document.createElement('span');
-    who.className = 'chat-author';
-    who.textContent = `${name}: `;
-    const body = document.createElement('span');
-    body.className = 'chat-text';
-    body.textContent = text;
-    row.appendChild(who);
-    row.appendChild(body);
-    this.chatFeed.appendChild(row);
-    while (this.chatFeed.children.length > 4) {
-      this.chatFeed.removeChild(this.chatFeed.firstChild!);
-    }
-    setTimeout(() => {
-      row.classList.add('fading');
-      setTimeout(() => row.remove(), 450);
-    }, 14_000);
+    this.chatFeed.append(name, text, isSelf);
   }
 
   showEnlightenmentPopup() {
@@ -437,7 +252,7 @@ export class PlayerUI {
     this.joinError.textContent = '';
     this.joinOverlay.classList.add('hidden');
     this.hud.classList.remove('hidden');
-    this.syncPreviewLoopState();
+    this.picker.syncPreviewLoop();
   }
 
   returnToGate(reason?: string) {
@@ -445,7 +260,7 @@ export class PlayerUI {
     this.hud.classList.add('hidden');
     this.stylePopover.classList.add('hidden');
     if (reason) this.joinError.textContent = reason;
-    this.syncPreviewLoopState();
+    this.picker.syncPreviewLoop();
   }
 
   setOnline(online: boolean) {
@@ -489,13 +304,23 @@ export class PlayerUI {
     this.consumeBtn.classList.remove('hidden');
   }
 
-  triggerEmote(emote: EmoteId) {
-    const now = performance.now();
-    if (now - this.lastEmoteAt < EMOTE_COOLDOWN_MS + 20) return;
+  private triggerEmote(emote: EmoteId) {
+    const now = Date.now();
+    if (now - this.lastEmoteAt < EMOTE_COOLDOWN_MS) return;
     this.lastEmoteAt = now;
     this.cb.onEmote(emote);
-    this.emoteBtns.forEach((b) => b.classList.add('cooling'));
-    setTimeout(() => this.emoteBtns.forEach((b) => b.classList.remove('cooling')), EMOTE_COOLDOWN_MS + 20);
+    for (const b of this.emoteBtns) b.classList.add('cooling');
+    setTimeout(() => {
+      for (const b of this.emoteBtns) b.classList.remove('cooling');
+    }, EMOTE_COOLDOWN_MS);
+  }
+
+  triggerPropAction() {
+    if (!this.nearbyProp) return;
+    const now = Date.now();
+    if (now - this.lastPropAt < 550) return;
+    this.lastPropAt = now;
+    this.cb.onPropAction(this.nearbyProp);
   }
 
   triggerInteract() {
@@ -503,19 +328,11 @@ export class PlayerUI {
       if (this.nearbyProp) this.triggerPropAction();
       return;
     }
-    const now = performance.now();
-    if (now - this.lastInteractAt < INTERACT_COOLDOWN_MS + 40) return;
+    const now = Date.now();
+    if (now - this.lastInteractAt < INTERACT_COOLDOWN_MS) return;
     this.lastInteractAt = now;
     this.cb.onInteract(this.nearbyTarget.id);
     this.interactBtn.classList.add('cooling');
-    setTimeout(() => this.interactBtn.classList.remove('cooling'), INTERACT_COOLDOWN_MS + 40);
-  }
-
-  triggerPropAction() {
-    if (!this.nearbyProp) return;
-    const now = performance.now();
-    if (now - this.lastPropAt < 500) return;
-    this.lastPropAt = now;
-    this.cb.onPropAction(this.nearbyProp);
+    setTimeout(() => this.interactBtn.classList.remove('cooling'), INTERACT_COOLDOWN_MS);
   }
 }
