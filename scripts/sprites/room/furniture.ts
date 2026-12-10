@@ -804,63 +804,205 @@ export function generateFurnitureSheet(): {
     fc.rect(x + 52, y + 22, 4, 4, '#ffffff');
   });
 
-  // Manifest Kızları Pop-Star Corner Stage (128x68 — 6 distinct stylish girlband members + MANIFEST neon sign!)
-  slot('manifest_girls', 620, 340, 128, 68, (x, y) => {
-    // Stage shadow & glam pink/violet podium
-    fc.rect(x + 3, y + 61, 122, 7, '#080510', 145);
-    fc.rect(x, y + 40, 128, 24, '#0a0614');
-    fc.rect(x + 2, y + 42, 124, 20, '#2b1040');
-    fc.boxOutline(x + 2, y + 42, 124, 20, '#ff4d8d', 220);
-    fc.rect(x + 4, y + 43, 120, 2, '#ffd166', 200);
-    // Back neon backdrop + MANIFEST banner
-    fc.rect(x + 6, y, 116, 16, '#0a0614');
-    fc.rect(x + 8, y + 2, 112, 12, '#1c0b30');
-    fc.boxOutline(x + 8, y + 2, 112, 12, '#ff4d8d');
-    fc.boxOutline(x + 10, y + 4, 108, 8, '#38e8ff', 140);
-    drawPixelText(fc, 'MANIFEST', x + 64, y + 8, '#fff6cc', '#ff4d8d', 1);
+  // Manifest Kızları Pop-Star VIP Stage (176x88 — full player-scale pixel-art likenesses of all 6 members!)
+  // Left -> Right: Mina (Red, copper bangs), Lidya (Pink, long dark waves), Esin (Yellow, blonde ponytail),
+  // Hilal (Purple, tallest sleek black hair), Zeynep/Zoktay (Blue, brunette braids/streetwear), Sueda (Green, dark wavy bun)
+  slot('manifest_girls', 620, 340, 176, 88, (x, y) => {
+    // Ground shadow & tiered glam pop-star podium
+    fc.rect(x + 4, y + 81, 168, 7, '#080510', 150);
+    fc.rect(x, y + 54, 176, 30, '#0a0614');
+    fc.rect(x + 2, y + 56, 172, 26, '#2b1040');
+    fc.rect(x + 4, y + 58, 168, 16, '#3b1759');
+    fc.boxOutline(x + 2, y + 56, 172, 26, '#ff4d8d', 225);
+    fc.rect(x + 4, y + 57, 168, 2, '#ffd166', 210);
+    // Glowing neon arch/marquee sign "MANIFEST" (scale 2 -> crisp & legible on projector!)
+    fc.rect(x + 20, y, 136, 22, '#0a0614');
+    fc.rect(x + 22, y + 2, 132, 18, '#1a0a2e');
+    fc.boxOutline(x + 22, y + 2, 132, 18, '#ff4d8d');
+    fc.boxOutline(x + 25, y + 4, 126, 14, '#38e8ff', 150);
+    drawPixelText(fc, 'MANIFEST', x + 88, y + 11, '#fff6cc', '#ff4d8d', 2);
 
-    // 6 distinct pixel-art Manifest girlband members posing on stage!
-    const members: { gx: number; gy: number; hair: string; outfit: string; accent: string; skin: string }[] = [
-      { gx: 14, gy: 24, hair: '#1c1526', outfit: '#ff4d8d', accent: '#ffffff', skin: '#f5c89b' },
-      { gx: 32, gy: 21, hair: '#e8ba50', outfit: '#f0f3fa', accent: '#ff4d8d', skin: '#ffe5cc' },
-      { gx: 50, gy: 19, hair: '#593420', outfit: '#b56cff', accent: '#ffd166', skin: '#f5c89b' },
-      { gx: 68, gy: 19, hair: '#1e1828', outfit: '#ff4d8d', accent: '#38e8ff', skin: '#e0a875' },
-      { gx: 86, gy: 21, hair: '#a64626', outfit: '#f0f3fa', accent: '#b56cff', skin: '#ffe5cc' },
-      { gx: 104, gy: 24, hair: '#3b241a', outfit: '#38e8ff', accent: '#ff4d8d', skin: '#f5c89b' },
+    type MemberSpec = {
+      gx: number;
+      gy: number; // height variation (Hilal tallest, Lidya & Zeynep tall, Mina/Sueda/Esin)
+      hair: string;
+      hairHi: string;
+      hairStyle: 'bangs_copper' | 'long_waves' | 'blonde_pony' | 'sleek_mid' | 'braids_long' | 'vol_bun';
+      outfit: string;
+      outfitHi: string;
+      accent: string;
+      skin: string;
+      curvy?: boolean;
+    };
+
+    const members: MemberSpec[] = [
+      // 1. Mina Solak (Red — iconic copper-red bangs, ~1.69m)
+      {
+        gx: 10,
+        gy: 31,
+        hair: '#b83c1d',
+        hairHi: '#e36939',
+        hairStyle: 'bangs_copper',
+        outfit: '#e62e4d',
+        outfitHi: '#ff637d',
+        accent: '#ffd166',
+        skin: '#ffe0c4',
+      },
+      // 2. Lidya Pınar (Pink — tall ~1.70m, long dark chestnut waves)
+      {
+        gx: 37,
+        gy: 29,
+        hair: '#3b221a',
+        hairHi: '#5e3a2d',
+        hairStyle: 'long_waves',
+        outfit: '#ff4d94',
+        outfitHi: '#ff8ec0',
+        accent: '#ffffff',
+        skin: '#ffe5cc',
+      },
+      // 3. Esin Bahat (Yellow — ~1.67m, dynamic golden-blonde ponytail)
+      {
+        gx: 64,
+        gy: 31,
+        hair: '#d9aa42',
+        hairHi: '#ffe994',
+        hairStyle: 'blonde_pony',
+        outfit: '#f2b824',
+        outfitHi: '#ffe382',
+        accent: '#1a1124',
+        skin: '#f5c89b',
+      },
+      // 4. Hilal Yelekçi (Purple — tallest ~1.71m, sharp raven-black cut)
+      {
+        gx: 91,
+        gy: 27,
+        hair: '#1a1324',
+        hairHi: '#3d3052',
+        hairStyle: 'sleek_mid',
+        outfit: '#9d4edd',
+        outfitHi: '#c77dff',
+        accent: '#e2e8f5',
+        skin: '#f2c296',
+      },
+      // 5. Zeynep Sude Oktay / Zoktay (Blue — tall ~1.70m, dark brunette streetwear + braid strands)
+      {
+        gx: 118,
+        gy: 29,
+        hair: '#4a3022',
+        hairHi: '#704c38',
+        hairStyle: 'braids_long',
+        outfit: '#2699f2',
+        outfitHi: '#6cc8ff',
+        accent: '#ffffff',
+        skin: '#f5c89b',
+      },
+      // 6. Sueda Uluca (Green — ~1.68m, voluminous dark hair + top bun, curvier stage silhouette)
+      {
+        gx: 145,
+        gy: 30,
+        hair: '#26171c',
+        hairHi: '#4a313a',
+        hairStyle: 'vol_bun',
+        outfit: '#1ec98a',
+        outfitHi: '#6ef2be',
+        accent: '#ffd166',
+        skin: '#e3b084',
+        curvy: true,
+      },
     ];
-    for (const m of members) {
+
+    const stageColors = ['#e62e4d', '#ff4d94', '#ffd166', '#b56cff', '#38b6ff', '#2ee6a6'];
+
+    members.forEach((m, idx) => {
       const mx = x + m.gx;
       const my = y + m.gy;
-      // Ground shadow
-      fc.rect(mx + 1, my + 27, 10, 2, '#0a0614', 150);
-      // Long flowing hair silhouette behind head
-      fc.rect(mx + 1, my + 1, 10, 14, '#140c21');
-      fc.rect(mx + 2, my + 2, 8, 12, m.hair);
-      // Face
-      fc.rect(mx + 3, my + 4, 6, 6, m.skin);
-      fc.px(mx + 4, my + 6, '#140c21');
-      fc.px(mx + 7, my + 6, '#140c21');
-      fc.px(mx + 4, my + 8, '#ff7aa8', 160);
-      fc.px(mx + 7, my + 8, '#ff7aa8', 160);
-      // Bangs highlight
-      fc.rect(mx + 3, my + 2, 6, 2, m.hair);
-      // Stylish stage outfit + raised snapping hand!
-      fc.rect(mx + 2, my + 11, 8, 10, '#140c21');
-      fc.rect(mx + 3, my + 12, 6, 8, m.outfit);
-      fc.rect(mx + 3, my + 15, 6, 2, m.accent);
-      // Raised snapping hand + sparkle!
-      fc.rect(mx + 10, my + 10, 2, 4, m.skin);
-      fc.px(mx + 11, my + 8, '#ffd166');
-      // Boots/legs
-      fc.rect(mx + 3, my + 21, 2, 6, m.skin);
-      fc.rect(mx + 7, my + 21, 2, 6, m.skin);
-      fc.rect(mx + 3, my + 24, 2, 3, '#1e162e');
-      fc.rect(mx + 7, my + 24, 2, 3, '#1e162e');
-    }
+      const bodyW = m.curvy ? 12 : 10;
+      const bodyOff = m.curvy ? 4 : 5;
 
-    // Mini glowing stage footlights along front edge
-    for (let lx = x + 10; lx < x + 118; lx += 14) {
-      fc.rect(lx, y + 58, 6, 3, (lx - x) % 28 === 0 ? '#ffd166' : '#ff4d8d');
+      // Color-coded under-foot spotlight ring for each member's official Manifest color!
+      fc.roundRect(mx + 2, my + 39, 16, 5, stageColors[idx], 85);
+      fc.rect(mx + 4, my + 40, 12, 3, '#0a0614', 150);
+
+      // Back hair silhouette
+      if (m.hairStyle === 'long_waves' || m.hairStyle === 'braids_long') {
+        fc.roundRect(mx + 3, my + 3, 14, 21, '#120a1c');
+        fc.roundRect(mx + 4, my + 4, 12, 19, m.hair);
+        fc.rect(mx + 5, my + 6, 2, 14, m.hairHi);
+        fc.rect(mx + 13, my + 6, 2, 14, m.hairHi);
+      } else if (m.hairStyle === 'blonde_pony') {
+        // High energetic ponytail flowing off right side!
+        fc.roundRect(mx + 13, my + 4, 6, 15, '#120a1c');
+        fc.roundRect(mx + 14, my + 5, 4, 13, m.hair);
+        fc.rect(mx + 15, my + 6, 2, 9, m.hairHi);
+        fc.roundRect(mx + 4, my + 3, 12, 12, '#120a1c');
+        fc.roundRect(mx + 5, my + 4, 10, 10, m.hair);
+      } else if (m.hairStyle === 'vol_bun') {
+        // Stylish top bun + voluminous dark wavy sides!
+        fc.roundRect(mx + 7, my - 2, 6, 5, '#120a1c');
+        fc.rect(mx + 8, my - 1, 4, 3, m.hair);
+        fc.rect(mx + 8, my + 2, 4, 1, m.accent);
+        fc.roundRect(mx + 3, my + 3, 14, 18, '#120a1c');
+        fc.roundRect(mx + 4, my + 4, 12, 16, m.hair);
+      } else {
+        // Mina's copper shoulder-length bangs / Hilal's sleek mid-length cut
+        fc.roundRect(mx + 3, my + 3, 14, 16, '#120a1c');
+        fc.roundRect(mx + 4, my + 4, 12, 14, m.hair);
+        fc.rect(mx + 5, my + 5, 3, 10, m.hairHi);
+      }
+
+      // Sculpted Head & Expressive Face (10x10)
+      fc.roundRect(mx + 5, my + 4, 10, 11, '#120a1c');
+      fc.roundRect(mx + 6, my + 5, 8, 9, m.skin);
+      // Crown / bangs
+      fc.rect(mx + 5, my + 3, 10, 3, m.hair);
+      fc.rect(mx + 6, my + 4, 4, 1, m.hairHi);
+      if (m.hairStyle === 'bangs_copper') {
+        fc.rect(mx + 6, my + 5, 8, 2, m.hair); // Mina's signature bangs!
+      } else {
+        fc.rect(mx + 6, my + 5, 2, 3, m.hair);
+        fc.rect(mx + 12, my + 5, 2, 3, m.hair);
+      }
+      // Eyes, sparkle, blush & smile
+      fc.rect(mx + 7, my + 8, 2, 2, '#140c21');
+      fc.px(mx + 7, my + 8, '#ffffff');
+      fc.rect(mx + 11, my + 8, 2, 2, '#140c21');
+      fc.px(mx + 11, my + 8, '#ffffff');
+      fc.px(mx + 6, my + 10, '#ff7aa8', 175);
+      fc.px(mx + 13, my + 10, '#ff7aa8', 175);
+      fc.rect(mx + 9, my + 11, 2, 1, '#e86f93');
+
+      // Neck & Pop-Star Stage Outfit (Official group color!)
+      fc.rect(mx + 9, my + 14, 2, 2, m.skin);
+      fc.rect(mx + bodyOff - 1, my + 16, bodyW + 2, 16, '#120a1c');
+      fc.rect(mx + bodyOff, my + 17, bodyW, 7, m.outfit);
+      fc.rect(mx + bodyOff + 1, my + 17, Math.max(2, bodyW - 4), 2, m.outfitHi);
+      // Belt / waist sparkle accent
+      fc.rect(mx + bodyOff, my + 24, bodyW, 2, m.accent);
+      // Flared mini skirt / stage bottom
+      fc.rect(mx + bodyOff - 1, my + 26, bodyW + 2, 6, m.outfit);
+      fc.rect(mx + bodyOff, my + 26, bodyW, 2, m.outfitHi);
+
+      // Left arm on hip + Right arm RAISED IN ICONIC FINGER SNAP POSE!
+      fc.rect(mx + bodyOff - 3, my + 18, 2, 7, m.skin);
+      fc.rect(mx + bodyOff + bodyW + 1, my + 13, 2, 7, m.skin);
+      fc.px(mx + bodyOff + bodyW + 2, my + 11, '#ffd166'); // snap sparkle!
+      fc.px(mx + bodyOff + bodyW + 3, my + 12, '#ffffff');
+
+      // Long legs + stylish stage boots
+      fc.rect(mx + 6, my + 32, 3, 9, '#120a1c');
+      fc.rect(mx + 11, my + 32, 3, 9, '#120a1c');
+      fc.rect(mx + 7, my + 32, 2, 4, m.skin);
+      fc.rect(mx + 11, my + 32, 2, 4, m.skin);
+      fc.rect(mx + 7, my + 36, 2, 5, '#1d152e');
+      fc.rect(mx + 11, my + 36, 2, 5, '#1d152e');
+      fc.rect(mx + 7, my + 36, 2, 1, m.accent);
+      fc.rect(mx + 11, my + 36, 2, 1, m.accent);
+    });
+
+    // 6 Official Color Footlights along the front edge of the stage!
+    for (let i = 0; i < 6; i++) {
+      fc.rect(x + 15 + i * 27, y + 77, 10, 4, stageColors[i]);
+      fc.rect(x + 17 + i * 27, y + 78, 6, 2, '#ffffff', 160);
     }
   });
 
