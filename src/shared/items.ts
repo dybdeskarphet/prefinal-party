@@ -6,6 +6,9 @@ export const HELD_ITEMS = [
   'glowstick',
   'leblebi',
   'seytan_gulduren',
+  'coffee',
+  'tea',
+  'golden_cup',
 ] as const;
 
 export type HeldItem = (typeof HELD_ITEMS)[number];
@@ -90,6 +93,39 @@ export const ITEM_REGISTRY: Record<HoldableItemId, ItemDefinition> = {
     consumeToast: '🍷 Şeytan Güldüren içtin!',
     consumeSfx: 'drink',
     burstColors: [0xff4d8d, 0xb81d38, 0xffd166],
+  },
+  coffee: {
+    id: 'coffee',
+    index: HELD_ITEMS.indexOf('coffee'),
+    icon: '☕',
+    name: 'Filtre Kahve',
+    useVerb: 'İç',
+    pickupToast: '☕ Taze demlenmiş prefinal kahvesi aldın!',
+    consumeToast: '☕ Kafein yüklendi — vize/final dayanıklılığı +50!',
+    consumeSfx: 'drink',
+    burstColors: [0xd9a066, 0xffe3b3, 0xffffff],
+  },
+  tea: {
+    id: 'tea',
+    index: HELD_ITEMS.indexOf('tea'),
+    icon: '🫖',
+    name: 'İnce Belli Çay',
+    useVerb: 'İç',
+    pickupToast: '🫖 Semaverden tavşan kanı çay aldın!',
+    consumeToast: '🫖 Ohh mis gibi demli çay!',
+    consumeSfx: 'drink',
+    burstColors: [0xff7a45, 0xffd166, 0xfff2cc],
+  },
+  golden_cup: {
+    id: 'golden_cup',
+    index: HELD_ITEMS.indexOf('golden_cup'),
+    icon: '🏆',
+    name: 'Altın Kupa',
+    useVerb: 'Kaldır',
+    pickupToast: '🏆 NADİR ÖDÜL! Altın Prefinal Kupası kazandın!',
+    consumeToast: '🏆 ŞAMPİYON! Parıltın odayı aydınlattı!',
+    consumeSfx: 'sparkle',
+    burstColors: [0xffd166, 0xfff8db, 0xff4d8d, 0x38e8ff],
   },
 };
 

@@ -8,6 +8,11 @@ import {
   type PlayerPublic,
 } from './constants';
 
+export interface BoardNote {
+  by: string;
+  text: string;
+}
+
 // --- Client -> Server JSON Messages ---
 export type ClientMessage =
   | { t: 'screen_hello' }
@@ -22,9 +27,13 @@ export type ClientMessage =
   | { t: 'in'; dx: number; dy: number }
   | { t: 'em'; e: EmoteId }
   | { t: 'ix'; targetId?: number }
-  | { t: 'hold'; item: number } // 0=none, 1=cocktail, 2=soda, 3=pizza, 4=glowstick, 5=leblebi, 6=seytan_gulduren
+  | { t: 'hold'; item: number } // 0..31 index into HELD_ITEMS
   | { t: 'sit'; propId: string }
   | { t: 'beat' }
+  | { t: 'confetti' }
+  | { t: 'disco' }
+  | { t: 'karaoke' }
+  | { t: 'board_post'; text: string }
   | { t: 'chat'; text: string }
   | { t: 'ping' }
   | { t: 'style'; style: Partial<CharacterStyle> };
@@ -32,12 +41,17 @@ export type ClientMessage =
 // --- Server -> Client JSON Control Messages ---
 export type ServerJsonMessage =
   | { t: 'auth_error'; error: string }
-  | { t: 'snapshot'; players: PlayerPublic[] }
-  | { t: 'welcome'; id: number; token: string; players: PlayerPublic[] }
+  | { t: 'snapshot'; players: PlayerPublic[]; discoTheme?: number; boardNotes?: BoardNote[] }
+  | { t: 'welcome'; id: number; token: string; players: PlayerPublic[]; discoTheme?: number; boardNotes?: BoardNote[] }
   | { t: 'join_error'; field: 'captcha' | 'name' | 'general'; error: string }
   | { t: 'kicked'; reason: string }
   | { t: 'beat'; by: string }
   | { t: 'beat_cd'; remainMs: number }
+  | { t: 'confetti'; x: number; y: number; by: string }
+  | { t: 'confetti_cd'; remainMs: number }
+  | { t: 'disco'; theme: number; by: string }
+  | { t: 'karaoke'; id: number; by: string }
+  | { t: 'board'; notes: BoardNote[] }
   | { t: 'chat'; id: number; name: string; text: string }
   | { t: 'pong' }
   | { t: 'ev'; j?: PlayerPublic[]; l?: number[]; m?: PlayerPublic[] };
@@ -50,7 +64,7 @@ export type ServerJsonMessage =
 //              uint16 id
 //              uint16 x * 10
 //              uint16 y * 10
-//              uint8  flags: bits 0..1 = dir, bit 2 = moving, bits 3..5 = heldItem (0..7)
+//              uint8  flags: bits 0..1 = dir, bit 2 = moving, bits 3..7 = heldItem (0..31)
 //   [...]    uint8  emoteCount (3 bytes each)
 //   [...]    uint8  interactCount (5 bytes each)
 
@@ -118,7 +132,7 @@ export function encodeBinaryTick(
     view.setUint16(off, p.id & 0xffff, true);
     view.setUint16(off + 2, Math.max(0, Math.min(65535, Math.round(p.x * 10))), true);
     view.setUint16(off + 4, Math.max(0, Math.min(65535, Math.round(p.y * 10))), true);
-    view.setUint8(off + 6, (p.dir & 0x03) | (p.moving ? 0x04 : 0) | ((held & 0x07) << 3));
+    view.setUint8(off + 6, (p.dir & 0x03) | (p.moving ? 0x04 : 0) | ((held & 0x1f) << 3));
     off += 7;
   }
 
@@ -168,7 +182,7 @@ export function decodeBinaryTick(data: ArrayBuffer): DecodedBinaryTick | null {
       y,
       dir: flags & 0x03,
       moving: (flags & 0x04) !== 0,
-      heldItem: (flags >> 3) & 0x07,
+      heldItem: (flags >> 3) & 0x1f,
     };
     off += 7;
   }

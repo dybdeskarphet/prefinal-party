@@ -1,11 +1,11 @@
 export const TILE = 16;
-export const COLS = 90;
-export const ROWS = 52;
-export const ROOM_WIDTH = COLS * TILE;   // 1440
-export const ROOM_HEIGHT = ROWS * TILE;  // 832 (panoramic city + rooftop terrace + spacious club!)
+export const COLS = 120;
+export const ROWS = 68;
+export const ROOM_WIDTH = COLS * TILE;   // 1920 (16:9 panoramic terrace + 6-room grand venue!)
+export const ROOM_HEIGHT = ROWS * TILE;  // 1088
 
 export const PLAYER_RADIUS = 8;
-export const PLAYER_SPEED = 116; // logical px / sec
+export const PLAYER_SPEED = 128; // logical px / sec
 export const INTERACT_RANGE = 66;
 
 export const SIM_HZ = 20;
@@ -19,6 +19,13 @@ export const HOLD_COOLDOWN_MS = 450;
 export const CHAT_COOLDOWN_MS = 1600;
 export const MAX_CHAT_LENGTH = 90;
 export const BEAT_DROP_COOLDOWN_MS = 10_000;
+export const CONFETTI_COOLDOWN_MS = 5_000;
+export const DISCO_THEME_COOLDOWN_MS = 3_000;
+export const KARAOKE_COOLDOWN_MS = 4_000;
+export const BOARD_POST_COOLDOWN_MS = 5_000;
+export const MAX_BOARD_NOTES = 10;
+export const MAX_BOARD_NOTE_LENGTH = 72;
+export const DISCO_THEME_NAMES = ['Neon Club', 'Siber Mavi', 'Altın Gala', 'Gökkuşağı'] as const;
 export const DISCONNECT_GRACE_MS = 25_000;
 export const MAX_EMOTES_PER_TICK = 14;
 export const MAX_INTERACTS_PER_TICK = 8;

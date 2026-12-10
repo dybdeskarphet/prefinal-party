@@ -1,10 +1,21 @@
 import { ROOM_WIDTH } from '../../../src/shared/constants';
+import { LANDMARKS } from '../../../src/shared/roomMap';
 import { PixelCanvas } from '../pixelCanvas';
 
-// Night metropolitan panorama (y = 0..122):
+// Night metropolitan panorama (y = 0..122, scales cleanly to 1920px width!):
 // Twilight sky, stars, golden crescent moon, rolling hills, 2-layer skyline,
 // Çorum Saat Kulesi plaza, illuminated suspension bridge, sparkling bay, and glass railing.
 export function drawNightPanorama(pc: PixelCanvas): void {
+  const saatX = LANDMARKS.saatKulesiX;
+  const plazaLeft = saatX - 72;
+  const plazaRight = saatX + 76;
+  const bridgeStart = LANDMARKS.bridgeStartX;
+  const bridgeEnd = LANDMARKS.bridgeEndX;
+  const t1 = LANDMARKS.bridgeTower1X;
+  const t2 = LANDMARKS.bridgeTower2X;
+  const moonCx = LANDMARKS.moonX;
+  const moonCy = LANDMARKS.moonY;
+
   // Smooth velvet twilight-to-midnight sky gradient
   pc.rect(0, 0, ROOM_WIDTH, 18, '#06091c');
   pc.rect(0, 18, ROOM_WIDTH, 18, '#0c1130');
@@ -13,7 +24,7 @@ export function drawNightPanorama(pc: PixelCanvas): void {
   pc.rect(0, 70, ROOM_WIDTH, 14, '#34205c');
 
   // Crisp twinkling starfield across upper sky
-  for (let i = 0; i < 88; i++) {
+  for (let i = 0; i < 118; i++) {
     const sx = (i * 73 + 19) % (ROOM_WIDTH - 24) + 12;
     const sy = (i * 31 + 5) % 48 + 3;
     const bright = i % 4 === 0 ? '#fff6cc' : i % 3 === 0 ? '#a8f0ff' : '#d7def5';
@@ -27,8 +38,6 @@ export function drawNightPanorama(pc: PixelCanvas): void {
   }
 
   // Glowing golden crescent moon (top-right sky) + soft circular lunar halo
-  const moonCx = 1244;
-  const moonCy = 18;
   for (let my = moonCy - 13; my <= moonCy + 13; my++) {
     for (let mx = moonCx - 13; mx <= moonCx + 13; mx++) {
       const dist = Math.hypot(mx - moonCx, my - moonCy);
@@ -46,13 +55,13 @@ export function drawNightPanorama(pc: PixelCanvas): void {
   for (let hx = 0; hx < ROOM_WIDTH; hx += 4) {
     const h =
       15 +
-      Math.round(Math.sin(hx * 0.0065) * 10) +
-      Math.round(Math.sin(hx * 0.015 + 1.1) * 7) +
-      Math.round(Math.cos(hx * 0.0038) * 5);
+      Math.round(Math.sin(hx * 0.0055) * 10) +
+      Math.round(Math.sin(hx * 0.013 + 1.1) * 7) +
+      Math.round(Math.cos(hx * 0.0032) * 5);
     pc.rect(hx, 82 - h, 4, h + 4, '#14102e');
   }
 
-  // LAYER 1 (BACKGROUND SKYLINE): Mid-distance tall towers & city blocks
+  // LAYER 1 (BACKGROUND SKYLINE)
   const drawBgSkyline = (startX: number, endX: number, seed: number) => {
     for (let bx = startX, idx = 0; bx < endX; bx += 22, idx++) {
       const bw = 16 + ((idx + seed) % 3) * 4;
@@ -69,8 +78,8 @@ export function drawNightPanorama(pc: PixelCanvas): void {
       }
     }
   };
-  drawBgSkyline(6, 565, 5);
-  drawBgSkyline(1110, 1434, 11);
+  drawBgSkyline(6, plazaLeft - 2, 5);
+  drawBgSkyline(bridgeEnd - 4, ROOM_WIDTH - 6, 11);
 
   // LAYER 2 (FOREGROUND METROPOLITAN SKYLINE)
   const drawFgCity = (startX: number, endX: number, seed: number, maxH = 44) => {
@@ -117,12 +126,12 @@ export function drawNightPanorama(pc: PixelCanvas): void {
       pc.rect(lx - 1, 74, 3, 2, '#ffe382', 220);
     }
   };
-  drawFgCity(10, 566, 3, 44);
-  drawFgCity(1116, 1430, 7, 42);
+  drawFgCity(10, plazaLeft, 3, 44);
+  drawFgCity(bridgeEnd, ROOM_WIDTH - 10, 7, 42);
 
-  // WATERFRONT PLAZA + ICONIC ÇORUM SAAT KULESİ (x = 566..712, Tower at cx = 636)
+  // WATERFRONT PLAZA + ICONIC ÇORUM SAAT KULESİ
   {
-    const cx = 636;
+    const cx = saatX;
     for (let ry = 4; ry <= 84; ry++) {
       for (let rx = cx - 48; rx <= cx + 48; rx++) {
         const d = Math.hypot((rx - cx) * 0.95, (ry - 46) * 0.72);
@@ -133,12 +142,13 @@ export function drawNightPanorama(pc: PixelCanvas): void {
       }
     }
 
-    for (const [bx, bw, bh] of [
-      [568, 22, 20],
-      [592, 18, 16],
-      [664, 18, 16],
-      [684, 24, 22],
+    for (const [dx, bw, bh] of [
+      [-68, 22, 20],
+      [-44, 18, 16],
+      [28, 18, 16],
+      [48, 24, 22],
     ] as const) {
+      const bx = cx + dx;
       const by = 80 - bh;
       pc.rect(bx, by, bw, bh, '#140f29');
       pc.rect(bx + 1, by - 2, bw - 2, 2, '#2a1d42');
@@ -149,15 +159,16 @@ export function drawNightPanorama(pc: PixelCanvas): void {
       }
     }
 
-    pc.rect(564, 78, 148, 5, '#1d1636');
-    pc.rect(566, 78, 144, 1, '#ffd166', 175);
-    for (const lampX of [580, 608, 664, 694]) {
+    pc.rect(plazaLeft, 78, plazaRight - plazaLeft, 5, '#1d1636');
+    pc.rect(plazaLeft + 2, 78, plazaRight - plazaLeft - 4, 1, '#ffd166', 175);
+    for (const dx of [-56, -28, 28, 58]) {
+      const lampX = cx + dx;
       pc.rect(lampX, 72, 2, 7, '#2d2445');
       pc.rect(lampX - 1, 70, 4, 3, '#ffe382', 235);
       pc.px(lampX, 71, '#ffffff');
     }
 
-    // 1. Wide Octagonal Cut-Stone Pedestal Base (y = 66..82)
+    // 1. Cut-Stone Pedestal Base
     pc.rect(cx - 14, 67, 28, 15, '#1b1426');
     pc.rect(cx - 13, 68, 26, 14, '#8f6c3a');
     pc.rect(cx - 11, 68, 16, 14, '#b88f52');
@@ -167,7 +178,7 @@ export function drawNightPanorama(pc: PixelCanvas): void {
     pc.rect(cx - 2, 73, 4, 2, '#2b1b1e');
     pc.rect(cx - 2, 75, 4, 7, '#ffae42', 145);
 
-    // 2. Classic Tall Tapered Cut-Stone Shaft (sarı kesme taş, y = 30..66)
+    // 2. Tapered Cut-Stone Shaft
     pc.rect(cx - 10, 30, 20, 36, '#1b1426');
     pc.rect(cx - 9, 30, 18, 36, '#9c7842');
     pc.rect(cx - 8, 30, 12, 36, '#c79f5e');
@@ -178,12 +189,12 @@ export function drawNightPanorama(pc: PixelCanvas): void {
     pc.rect(cx - 1, 40, 2, 5, '#ffe382');
     pc.rect(cx - 1, 52, 2, 5, '#ffe382');
 
-    // 3. Ornate Upper Balcony / Cornice Ledge (y = 26..30)
+    // 3. Cornice Ledge
     pc.rect(cx - 12, 26, 24, 4, '#1b1426');
     pc.rect(cx - 11, 27, 22, 2, '#ebd098');
     pc.rect(cx - 10, 29, 20, 1, '#7a592d');
 
-    // 4. Illuminated Clock Chamber & Glowing Round Clock Face (y = 14..26)
+    // 4. Illuminated Clock Chamber & Face
     pc.rect(cx - 9, 14, 18, 12, '#1b1426');
     pc.rect(cx - 8, 15, 16, 11, '#b89052');
     pc.rect(cx - 7, 15, 11, 11, '#d9b573');
@@ -196,7 +207,7 @@ export function drawNightPanorama(pc: PixelCanvas): void {
     pc.px(cx + 1, 19, '#140c21');
     pc.px(cx + 2, 18, '#140c21');
 
-    // 5. Iconic Dark-Lead Conical Spire (külah) + Golden Finial (alem)
+    // 5. Lead Conical Spire + Finial
     const spireWidths = [2, 2, 4, 6, 8, 10, 14, 18];
     for (let i = 0; i < spireWidths.length; i++) {
       const sw = spireWidths[i];
@@ -212,14 +223,9 @@ export function drawNightPanorama(pc: PixelCanvas): void {
     pc.px(cx, 2, '#ff4d8d');
   }
 
-  // ICONIC ILLUMINATED SUSPENSION BRIDGE SPANNING THE BAY (x = 712..1116)
+  // ICONIC ILLUMINATED SUSPENSION BRIDGE SPANNING THE BAY
   {
-    const xStart = 712;
-    const xEnd = 1116;
-    const t1 = 808;
-    const t2 = 1020;
     const deckY = 72;
-
     for (const tx of [t1, t2]) {
       pc.rect(tx - 3, 28, 2, 54, '#241d42');
       pc.rect(tx + 2, 28, 2, 54, '#241d42');
@@ -229,13 +235,13 @@ export function drawNightPanorama(pc: PixelCanvas): void {
       pc.px(tx, 27, '#ff4d8d');
     }
 
-    for (let x = xStart; x <= xEnd; x += 2) {
+    for (let x = bridgeStart; x <= bridgeEnd; x += 2) {
       let cy = deckY;
       if (x < t1) {
-        const u = (t1 - x) / (t1 - xStart);
+        const u = (t1 - x) / (t1 - bridgeStart);
         cy = Math.round(30 + u * u * (deckY - 30));
       } else if (x > t2) {
-        const u = (x - t2) / (xEnd - t2);
+        const u = (x - t2) / (bridgeEnd - t2);
         cy = Math.round(30 + u * u * (deckY - 30));
       } else {
         const u = (x - (t1 + t2) / 2) / ((t2 - t1) / 2);
@@ -247,9 +253,9 @@ export function drawNightPanorama(pc: PixelCanvas): void {
       }
     }
 
-    pc.rect(xStart - 4, deckY, xEnd - xStart + 8, 3, '#171230');
-    pc.rect(xStart - 4, deckY, xEnd - xStart + 8, 1, '#38e8ff', 185);
-    for (let lx = xStart + 6; lx < xEnd - 4; lx += 16) {
+    pc.rect(bridgeStart - 4, deckY, bridgeEnd - bridgeStart + 8, 3, '#171230');
+    pc.rect(bridgeStart - 4, deckY, bridgeEnd - bridgeStart + 8, 1, '#38e8ff', 185);
+    for (let lx = bridgeStart + 6; lx < bridgeEnd - 4; lx += 16) {
       pc.rect(lx, deckY + 1, 3, 1, '#ffd166');
     }
   }
@@ -259,16 +265,16 @@ export function drawNightPanorama(pc: PixelCanvas): void {
   pc.rect(0, 82, ROOM_WIDTH, 4, '#131d47');
   for (let wy = 84; wy < 104; wy += 3) {
     const rw = 18 - Math.floor((wy - 84) * 0.45);
-    pc.rect(636 - Math.floor(rw / 2), wy, rw, 1, '#ffd166', 135);
+    pc.rect(saatX - Math.floor(rw / 2), wy, rw, 1, '#ffd166', 135);
   }
   for (let rx = 18; rx < ROOM_WIDTH - 18; rx += 14) {
     const len = 6 + ((rx * 7) % 10);
     const col =
-      rx > 1215 && rx < 1275
+      rx > moonCx - 30 && rx < moonCx + 30
         ? '#ffe382'
-        : rx > 712 && rx < 1116
+        : rx > bridgeStart && rx < bridgeEnd
           ? '#ff4d8d'
-          : rx > 605 && rx < 668
+          : rx > saatX - 32 && rx < saatX + 32
             ? '#ffd166'
             : rx % 28 === 0
               ? '#38e8ff'

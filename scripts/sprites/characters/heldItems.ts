@@ -69,4 +69,37 @@ export function registerHeldItems(addRow: AddRowFn): void {
     pc.rect(hx + 1, hy - 7, 1, 3, '#ffd166');
     pc.rect(hx, hy + 2, 3, 1, '#cbd5e8');
   });
+
+  addRow('held_coffee', (pc, ox, oy, dir, step) => {
+    const [hx, hy] = handPos(ox, oy, dir, step);
+    // Hot prefinal paper coffee cup with sleeve & rising steam
+    pc.rect(hx - 2, hy - 5, 7, 8, '#1a1124');
+    pc.rect(hx - 1, hy - 4, 5, 6, '#f5efe6');
+    pc.rect(hx - 1, hy - 2, 5, 3, '#9c6644');
+    pc.rect(hx - 2, hy - 5, 7, 2, '#2d1e17');
+    pc.px(hx, hy - 7, '#ffffff', 165);
+    pc.px(hx + 2, hy - 8, '#ffffff', 135);
+  });
+
+  addRow('held_tea', (pc, ox, oy, dir, step) => {
+    const [hx, hy] = handPos(ox, oy, dir, step);
+    // Classic Turkish tulip tea glass ("ince belli") with saucer
+    pc.rect(hx - 2, hy + 1, 7, 2, '#cbd5e8');
+    pc.rect(hx - 1, hy - 5, 5, 6, '#1a1124');
+    pc.rect(hx, hy - 4, 3, 4, '#c43e1c');
+    pc.px(hx, hy - 4, '#ff9f43');
+    pc.px(hx + 1, hy - 6, '#ffffff', 180);
+  });
+
+  addRow('held_golden_cup', (pc, ox, oy, dir, step) => {
+    const [hx, hy] = handPos(ox, oy, dir, step);
+    // Rare Gacha prize: glowing Golden Trophy Cup!
+    pc.rect(hx - 3, hy - 6, 9, 5, '#1a1124');
+    pc.rect(hx - 2, hy - 5, 7, 4, '#ffd166');
+    pc.rect(hx - 1, hy - 5, 2, 3, '#fff9db');
+    pc.rect(hx, hy - 1, 3, 3, '#d49a2a');
+    pc.rect(hx - 1, hy + 1, 5, 2, '#ffd166');
+    pc.px(hx - 2, hy - 7, '#ffffff');
+    pc.px(hx + 4, hy - 7, '#38e8ff');
+  });
 }

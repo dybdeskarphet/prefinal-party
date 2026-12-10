@@ -7,12 +7,12 @@ export interface FurnitureFrame {
   h: number;
 }
 
-// 640x448 furniture sprite atlas with automatic overlap detection.
+// 960x640 furniture sprite atlas with automatic overlap detection.
 export function generateFurnitureSheet(): {
   furnitureCanvas: PixelCanvas;
   furnitureFrames: Record<string, FurnitureFrame>;
 } {
-  const fc = new PixelCanvas(640, 448);
+  const fc = new PixelCanvas(960, 640);
   const frames: Record<string, FurnitureFrame> = {};
 
   const slot = (name: string, x: number, y: number, w: number, h: number, fn: (ox: number, oy: number) => void) => {
@@ -439,6 +439,373 @@ export function generateFurnitureSheet(): {
     fc.rect(x + 9, y + 4, 6, 40, '#0a0614');
     fc.rect(x + 10, y + 5, 4, 38, '#ff4d8d');
     fc.rect(x + 11, y + 6, 2, 36, '#ffd6e7');
+  });
+
+  // =========================================================================
+  // MULTI-ROOM EXPANSION FURNITURE SPRITES (Row y = 344..640 & right col x = 620..960)
+  // =========================================================================
+
+  // Outdoor Firepit (44x36)
+  slot('firepit', 620, 0, 44, 36, (x, y) => {
+    fc.rect(x + 4, y + 29, 36, 7, '#080510', 145);
+    fc.roundRect(x + 2, y + 10, 40, 22, '#140c18');
+    fc.roundRect(x + 4, y + 12, 36, 18, '#544a5e');
+    fc.roundRect(x + 6, y + 14, 32, 14, '#736880');
+    fc.roundRect(x + 9, y + 16, 26, 10, '#241418');
+    // Glowing logs & roaring pixel flames
+    fc.rect(x + 12, y + 19, 20, 4, '#6b3a22');
+    fc.rect(x + 14, y + 14, 16, 8, '#ff5722');
+    fc.rect(x + 16, y + 9, 12, 11, '#ff9800');
+    fc.rect(x + 19, y + 5, 6, 12, '#ffd166');
+    fc.rect(x + 20, y + 11, 4, 5, '#fff9db');
+    fc.px(x + 14, y + 7, '#ffd166');
+    fc.px(x + 29, y + 8, '#ff9800');
+  });
+
+  // Outdoor Wooden Bench (36x32)
+  slot('terrace_bench', 670, 0, 36, 32, (x, y) => {
+    fc.rect(x + 4, y + 27, 28, 5, '#080510', 135);
+    fc.rect(x + 5, y + 20, 4, 9, '#2b1d2e');
+    fc.rect(x + 27, y + 20, 4, 9, '#2b1d2e');
+    fc.rect(x + 2, y + 6, 32, 18, '#1a0e0c');
+    fc.rect(x + 4, y + 8, 28, 5, '#8c5335');
+    fc.rect(x + 4, y + 14, 28, 8, '#a66542');
+    fc.rect(x + 5, y + 15, 26, 2, '#c48358');
+  });
+
+  // Neon Photo Arch (72x54)
+  slot('photo_arch', 712, 0, 72, 54, (x, y) => {
+    fc.rect(x + 4, y + 48, 12, 6, '#080510', 135);
+    fc.rect(x + 56, y + 48, 12, 6, '#080510', 135);
+    // Arch pillars & curved neon top
+    fc.rect(x + 5, y + 14, 9, 36, '#140c24');
+    fc.rect(x + 58, y + 14, 9, 36, '#140c24');
+    fc.rect(x + 10, y + 4, 52, 12, '#140c24');
+    fc.rect(x + 7, y + 14, 5, 34, '#ff4d8d');
+    fc.rect(x + 60, y + 14, 5, 34, '#38e8ff');
+    fc.rect(x + 12, y + 6, 48, 6, '#ff4d8d');
+    fc.rect(x + 14, y + 8, 44, 3, '#ffd166');
+    fc.rect(x + 12, y + 12, 48, 2, '#38e8ff');
+    drawPixelText(fc, '2026', x + 36, y + 9, '#fff9db', '#521034', 1);
+  });
+
+  // Study Room Chalkboard / Prefinal Memory Board (132x48)
+  slot('chalkboard', 790, 0, 132, 48, (x, y) => {
+    fc.rect(x + 3, y + 43, 126, 5, '#080510', 135);
+    fc.rect(x, y, 132, 44, '#1a0e0c');
+    fc.rect(x + 2, y + 2, 128, 40, '#8c5532');
+    fc.rect(x + 6, y + 6, 120, 32, '#14382c');
+    fc.rect(x + 8, y + 8, 116, 28, '#1a4a3a');
+    drawPixelText(fc, 'İYİ BİR EM...', x + 66, y + 17, '#f2f7f4', '#0e2920', 2);
+    // Cute colorful sticky notes pinned on board
+    fc.rect(x + 14, y + 26, 12, 8, '#ffd166');
+    fc.rect(x + 30, y + 27, 12, 7, '#ff85c0');
+    fc.rect(x + 90, y + 26, 12, 8, '#38e8ff');
+    fc.rect(x + 106, y + 27, 11, 7, '#2ee6a6');
+    // Chalk tray
+    fc.rect(x + 6, y + 38, 120, 3, '#b57448');
+    fc.rect(x + 56, y + 37, 10, 2, '#ffffff');
+    fc.rect(x + 70, y + 37, 8, 2, '#ffd166');
+  });
+
+  // Study Room Bookshelf (52x52)
+  slot('bookshelf', 620, 58, 52, 52, (x, y) => {
+    fc.rect(x + 3, y + 46, 46, 6, '#080510', 135);
+    fc.rect(x, y, 52, 48, '#1a0e0c');
+    fc.rect(x + 2, y + 2, 48, 44, '#6e4028');
+    fc.rect(x + 4, y + 4, 44, 40, '#361e16');
+    const bookCols = ['#ff4d8d', '#38e8ff', '#ffd166', '#2ee6a6', '#b56cff', '#ff7a45', '#cbd5e8'];
+    for (let row = 0; row < 3; row++) {
+      const sy = y + 5 + row * 13;
+      fc.rect(x + 4, sy + 10, 44, 3, '#7d4a2e');
+      for (let i = 0; i < 8; i++) {
+        const bh = 8 + ((i + row) % 3);
+        fc.rect(x + 6 + i * 5, sy + (10 - bh), 4, bh, bookCols[(i * 3 + row) % bookCols.length]);
+      }
+    }
+  });
+
+  // Study Coffee Machine (48x44)
+  slot('coffee_machine', 678, 58, 48, 44, (x, y) => {
+    fc.rect(x + 4, y + 38, 40, 6, '#080510', 135);
+    fc.rect(x + 2, y + 20, 44, 20, '#0a0614');
+    fc.rect(x + 4, y + 22, 40, 16, '#5c3422');
+    fc.rect(x + 4, y + 22, 40, 3, '#ffd166');
+    // Espresso machine body
+    fc.rect(x + 8, y + 2, 32, 22, '#0a0614');
+    fc.rect(x + 10, y + 4, 28, 18, '#383d54');
+    fc.rect(x + 12, y + 6, 24, 5, '#cbd5e8');
+    fc.rect(x + 14, y + 7, 4, 3, '#2ee6a6');
+    fc.rect(x + 20, y + 7, 4, 3, '#ff4d8d');
+    fc.rect(x + 15, y + 13, 18, 8, '#161124');
+    // Coffee pot inside
+    fc.rect(x + 19, y + 15, 10, 6, '#7a4424');
+    fc.rect(x + 20, y + 16, 4, 3, '#c48358');
+    drawPixelText(fc, 'KAHVE', x + 24, y + 31, '#ffe3b3', '#24120c', 1);
+  });
+
+  // Study Desk with Green Banker Lamps & Open Books (156x54)
+  slot('study_desk', 732, 58, 156, 54, (x, y) => {
+    fc.rect(x + 4, y + 48, 148, 6, '#080510', 140);
+    fc.rect(x + 8, y + 34, 8, 16, '#4d2b1b');
+    fc.rect(x + 140, y + 34, 8, 16, '#4d2b1b');
+    fc.rect(x, y + 4, 156, 36, '#1a0e0c');
+    fc.rect(x + 2, y + 6, 152, 32, '#7d4a2d');
+    fc.rect(x + 4, y + 8, 148, 26, '#9c603c');
+    fc.rect(x + 4, y + 8, 148, 2, '#ba784e');
+    // Open textbooks & notes
+    for (const bx of [20, 96]) {
+      fc.rect(x + bx, y + 14, 26, 14, '#f5efe6');
+      fc.rect(x + bx + 12, y + 14, 2, 14, '#cbd5e8');
+      fc.rect(x + bx + 3, y + 17, 7, 2, '#475569');
+      fc.rect(x + bx + 16, y + 17, 7, 2, '#475569');
+      fc.rect(x + bx + 3, y + 21, 7, 2, '#ff4d8d');
+    }
+    // Glowing green banker lamp in center!
+    fc.rect(x + 73, y + 16, 10, 6, '#ffd166');
+    fc.rect(x + 76, y + 10, 4, 8, '#d49a2a');
+    fc.roundRect(x + 68, y + 4, 20, 9, '#125c3e');
+    fc.rect(x + 70, y + 6, 16, 5, '#2ee6a6');
+    fc.rect(x + 72, y + 7, 8, 2, '#9effdb');
+  });
+
+  // Study Chair (24x24)
+  slot('study_chair', 620, 116, 24, 24, (x, y) => {
+    fc.rect(x + 4, y + 20, 16, 4, '#080510', 130);
+    fc.rect(x + 4, y + 2, 16, 18, '#1a0e0c');
+    fc.rect(x + 5, y + 3, 14, 7, '#75442b');
+    fc.rect(x + 5, y + 10, 14, 8, '#1e5c4a');
+    fc.rect(x + 6, y + 11, 12, 3, '#2ee6a6');
+  });
+
+  // Mini Karaoke Neon Stage (136x64)
+  slot('karaoke_stage', 650, 118, 136, 64, (x, y) => {
+    fc.rect(x + 2, y + 58, 132, 6, '#080510', 135);
+    fc.rect(x, y, 136, 60, '#0a0614');
+    fc.rect(x + 2, y + 2, 132, 56, '#2b1342');
+    fc.boxOutline(x + 2, y + 2, 132, 56, '#ff4d8d', 220);
+    fc.boxOutline(x + 5, y + 5, 126, 50, '#38e8ff', 175);
+    // Back curtain & KARAOKE neon header
+    fc.rect(x + 4, y + 4, 128, 15, '#190b29');
+    drawPixelText(fc, 'KARAOKE', x + 68, y + 11, '#ffd166', '#ff4d8d', 2);
+    // Stage spotlight rings on floor
+    fc.roundRect(x + 46, y + 28, 44, 20, '#38e8ff', 45);
+    fc.roundRect(x + 54, y + 32, 28, 12, '#ff4d8d', 60);
+    // Front edge footlights
+    for (let lx = x + 12; lx < x + 126; lx += 16) {
+      fc.rect(lx, y + 56, 6, 3, lx % 32 === 0 ? '#ffd166' : '#38e8ff');
+    }
+  });
+
+  // Karaoke Mic Stand (20x34)
+  slot('mic_stand', 792, 118, 20, 34, (x, y) => {
+    fc.rect(x + 4, y + 29, 12, 5, '#080510', 140);
+    fc.roundRect(x + 4, y + 26, 12, 6, '#231b38');
+    fc.rect(x + 6, y + 27, 8, 3, '#cbd5e8');
+    fc.rect(x + 9, y + 10, 2, 18, '#94a3b8');
+    fc.rect(x + 7, y + 3, 6, 8, '#0a0614');
+    fc.rect(x + 8, y + 4, 4, 6, '#e2e8f5');
+    fc.rect(x + 8, y + 6, 4, 2, '#ff4d8d');
+  });
+
+  // Disco Ball Theme Switch Pedestal (30x38)
+  slot('disco_switch', 818, 118, 30, 38, (x, y) => {
+    fc.rect(x + 4, y + 33, 22, 5, '#080510', 135);
+    fc.rect(x + 5, y + 14, 20, 21, '#0a0614');
+    fc.rect(x + 7, y + 16, 16, 17, '#2a1e4d');
+    fc.boxOutline(x + 7, y + 16, 16, 17, '#b56cff');
+    // Mini disco ball perched on top
+    fc.roundRect(x + 8, y + 2, 14, 13, '#0a0614');
+    fc.roundRect(x + 9, y + 3, 12, 11, '#cbd5e8');
+    fc.rect(x + 10, y + 5, 3, 3, '#ff4d8d');
+    fc.rect(x + 14, y + 5, 3, 3, '#38e8ff');
+    fc.rect(x + 17, y + 5, 2, 3, '#ffffff');
+    fc.rect(x + 11, y + 9, 3, 3, '#ffd166');
+    fc.rect(x + 15, y + 9, 3, 3, '#2ee6a6');
+    // Glowing button
+    fc.rect(x + 11, y + 22, 8, 5, '#ff4d8d');
+    fc.rect(x + 12, y + 23, 6, 3, '#ffd166');
+  });
+
+  // Confetti Cannon (36x42)
+  slot('confetti_cannon', 854, 118, 36, 42, (x, y) => {
+    fc.rect(x + 4, y + 36, 28, 6, '#080510', 135);
+    fc.rect(x + 6, y + 24, 24, 14, '#0a0614');
+    fc.rect(x + 8, y + 26, 20, 10, '#2a1e4d');
+    fc.rect(x + 8, y + 26, 20, 2, '#ffd166');
+    // Angled neon cannon barrel
+    fc.rect(x + 11, y + 6, 14, 22, '#0a0614');
+    fc.rect(x + 13, y + 8, 10, 18, '#ff4d8d');
+    fc.rect(x + 13, y + 12, 10, 3, '#ffd166');
+    fc.rect(x + 13, y + 18, 10, 3, '#38e8ff');
+    fc.rect(x + 10, y + 4, 16, 4, '#cbd5e8');
+    // Colorful confetti peeking out of nozzle
+    fc.rect(x + 11, y + 1, 3, 3, '#2ee6a6');
+    fc.rect(x + 17, y, 3, 3, '#ffd166');
+    fc.rect(x + 22, y + 2, 3, 3, '#38e8ff');
+  });
+
+  // Gacha / Surprise Vending Machine (48x66)
+  slot('gacha_machine', 620, 188, 48, 66, (x, y) => {
+    fc.rect(x + 3, y + 60, 42, 6, '#080510', 135);
+    fc.rect(x, y, 48, 62, '#0a0614');
+    fc.rect(x + 2, y + 2, 44, 58, '#1e3a5f');
+    fc.boxOutline(x + 2, y + 2, 44, 58, '#2ee6a6', 210);
+    // Header sign
+    fc.rect(x + 5, y + 4, 38, 10, '#130b24');
+    drawPixelText(fc, 'GACHA', x + 24, y + 9, '#ffd166', '#4d1438', 1);
+    // Glass capsule dome filled with colorful prize balls
+    fc.rect(x + 6, y + 16, 36, 24, '#0d1a33');
+    fc.boxOutline(x + 6, y + 16, 36, 24, '#38e8ff');
+    const ballCols = ['#ff4d8d', '#ffd166', '#2ee6a6', '#b56cff', '#38e8ff', '#ff7a45'];
+    for (let i = 0; i < 10; i++) {
+      const bx = x + 9 + (i % 5) * 6;
+      const by = y + 20 + Math.floor(i / 5) * 8 + (i % 2);
+      fc.roundRect(bx, by, 6, 6, ballCols[i % ballCols.length]);
+      fc.px(bx + 1, by + 1, '#ffffff');
+    }
+    // Dial + prize chute
+    fc.roundRect(x + 19, y + 43, 10, 8, '#ffd166');
+    fc.rect(x + 12, y + 53, 24, 6, '#090612');
+  });
+
+  // Turkish Tea Samovar (48x52)
+  slot('samovar', 674, 188, 48, 52, (x, y) => {
+    fc.rect(x + 4, y + 46, 40, 6, '#080510', 135);
+    // Wooden counter stand
+    fc.rect(x + 2, y + 26, 44, 22, '#1a0e0c');
+    fc.rect(x + 4, y + 28, 40, 18, '#6e3722');
+    fc.rect(x + 4, y + 28, 40, 2, '#ffd166');
+    drawPixelText(fc, 'ÇAY', x + 24, y + 38, '#ffd166', '#26100b', 1);
+    // Gleaming copper samovar urn + top teapot (demlik)
+    fc.rect(x + 15, y + 11, 18, 17, '#1a0e0c');
+    fc.rect(x + 16, y + 12, 16, 15, '#c7692e');
+    fc.rect(x + 18, y + 12, 6, 15, '#f29f4b');
+    fc.rect(x + 19, y + 13, 2, 13, '#ffe3b3');
+    // Spigot
+    fc.rect(x + 11, y + 21, 5, 2, '#ffd166');
+    // Top porcelain teapot (demlik)
+    fc.roundRect(x + 17, y + 2, 14, 10, '#1a0e0c');
+    fc.roundRect(x + 18, y + 3, 12, 8, '#f5efe6');
+    fc.rect(x + 20, y + 5, 8, 2, '#38e8ff');
+    // Tiny tea glasses beside samovar
+    fc.rect(x + 7, y + 23, 4, 5, '#c43e1c');
+    fc.rect(x + 36, y + 23, 4, 5, '#c43e1c');
+  });
+
+  // Backgammon / Okey Low Table (84x48)
+  slot('tavla_table', 728, 188, 84, 48, (x, y) => {
+    fc.rect(x + 4, y + 42, 76, 6, '#080510', 140);
+    fc.rect(x + 6, y + 34, 6, 10, '#4d2b1b');
+    fc.rect(x + 72, y + 34, 6, 10, '#4d2b1b');
+    fc.rect(x, y + 2, 84, 34, '#1a0e0c');
+    fc.rect(x + 2, y + 4, 80, 30, '#7d4628');
+    fc.boxOutline(x + 2, y + 4, 80, 30, '#ffd166', 140);
+    // Open wooden backgammon (tavla) board!
+    fc.rect(x + 14, y + 7, 56, 24, '#3d1e12');
+    fc.rect(x + 16, y + 9, 25, 20, '#f2d399');
+    fc.rect(x + 43, y + 9, 25, 20, '#f2d399');
+    // Triangles & checkers
+    for (let i = 0; i < 5; i++) {
+      const col = i % 2 === 0 ? '#a63329' : '#2b1914';
+      fc.rect(x + 18 + i * 4, y + 9, 3, 7, col);
+      fc.rect(x + 18 + i * 4, y + 22, 3, 7, col);
+      fc.rect(x + 45 + i * 4, y + 9, 3, 7, col);
+      fc.rect(x + 45 + i * 4, y + 22, 3, 7, col);
+    }
+    // Pair of dice + tea glasses
+    fc.rect(x + 39, y + 17, 3, 3, '#ffffff');
+    fc.rect(x + 44, y + 18, 3, 3, '#ffffff');
+    fc.rect(x + 6, y + 10, 4, 6, '#c43e1c');
+    fc.rect(x + 74, y + 22, 4, 6, '#c43e1c');
+  });
+
+  // Plush Turkish Floor Cushion / Yer Minderi (28x22)
+  slot('floor_cushion', 818, 188, 28, 22, (x, y) => {
+    fc.rect(x + 3, y + 18, 22, 4, '#080510', 130);
+    fc.roundRect(x + 1, y + 2, 26, 17, '#1a0b14');
+    fc.roundRect(x + 3, y + 4, 22, 13, '#a62639');
+    fc.roundRect(x + 5, y + 5, 18, 9, '#c9384e');
+    fc.rect(x + 11, y + 8, 6, 4, '#ffd166');
+    fc.px(x + 2, y + 3, '#ffd166');
+    fc.px(x + 25, y + 3, '#ffd166');
+    fc.px(x + 2, y + 17, '#ffd166');
+    fc.px(x + 25, y + 17, '#ffd166');
+  });
+
+  // Dartboard Stand (42x46)
+  slot('dartboard', 852, 188, 42, 46, (x, y) => {
+    fc.rect(x + 6, y + 40, 30, 6, '#080510', 135);
+    fc.rect(x + 4, y + 2, 34, 38, '#0a0614');
+    fc.rect(x + 6, y + 4, 30, 34, '#241a3d');
+    fc.boxOutline(x + 6, y + 4, 30, 34, '#ff4d8d');
+    // Concentric dartboard target
+    fc.roundRect(x + 10, y + 8, 22, 22, '#0a0614');
+    fc.roundRect(x + 12, y + 10, 18, 18, '#2ee6a6');
+    fc.roundRect(x + 14, y + 12, 14, 14, '#f5efe6');
+    fc.roundRect(x + 16, y + 14, 10, 10, '#ff4d8d');
+    fc.rect(x + 19, y + 17, 4, 4, '#ffd166');
+    // Tiny scoreboard underneath
+    fc.rect(x + 10, y + 32, 22, 4, '#120d22');
+    fc.rect(x + 12, y + 33, 6, 2, '#38e8ff');
+    fc.rect(x + 24, y + 33, 6, 2, '#ffd166');
+  });
+
+  // Neon Pool / Billiards Table (112x64)
+  slot('pool_table', 620, 260, 112, 64, (x, y) => {
+    fc.rect(x + 4, y + 57, 104, 7, '#080510', 145);
+    fc.rect(x + 8, y + 46, 10, 14, '#3d2116');
+    fc.rect(x + 94, y + 46, 10, 14, '#3d2116');
+    fc.rect(x, y + 2, 112, 48, '#0a0614');
+    fc.rect(x + 2, y + 4, 108, 44, '#6e3a24');
+    fc.boxOutline(x + 2, y + 4, 108, 44, '#ffd166', 150);
+    // Emerald baize felt
+    fc.rect(x + 8, y + 10, 96, 32, '#106e4d');
+    fc.rect(x + 10, y + 12, 92, 28, '#178c62');
+    // 6 corner/side pockets
+    for (const [px, py] of [[7, 9], [53, 9], [99, 9], [7, 37], [53, 37], [99, 37]]) {
+      fc.rect(x + px, y + py, 6, 6, '#080510');
+    }
+    // Cue ball & racked triangle of colorful billiard balls
+    fc.rect(x + 26, y + 24, 4, 4, '#ffffff');
+    fc.rect(x + 68, y + 24, 4, 4, '#ffd166');
+    fc.rect(x + 73, y + 21, 4, 4, '#ff4d8d');
+    fc.rect(x + 73, y + 27, 4, 4, '#38e8ff');
+    fc.rect(x + 78, y + 19, 4, 4, '#ff7a45');
+    fc.rect(x + 78, y + 24, 4, 4, '#0a0614'); // 8-ball!
+    fc.rect(x + 78, y + 29, 4, 4, '#b56cff');
+    // Pool cue resting on edge
+    fc.rect(x + 16, y + 44, 52, 2, '#f2d399');
+    fc.rect(x + 16, y + 44, 8, 2, '#38e8ff');
+  });
+
+  // Foosball / Langırt Table (108x56)
+  slot('foosball', 740, 260, 108, 56, (x, y) => {
+    fc.rect(x + 4, y + 50, 100, 6, '#080510', 140);
+    fc.rect(x + 8, y + 40, 8, 12, '#2d233d');
+    fc.rect(x + 92, y + 40, 8, 12, '#2d233d');
+    fc.rect(x, y + 4, 108, 40, '#0a0614');
+    fc.rect(x + 2, y + 6, 104, 36, '#231b42');
+    fc.boxOutline(x + 2, y + 6, 104, 36, '#38e8ff', 180);
+    // Pitch
+    fc.rect(x + 8, y + 11, 92, 26, '#1a7a42');
+    fc.rect(x + 53, y + 11, 2, 26, '#ffffff', 160);
+    fc.boxOutline(x + 46, y + 18, 16, 12, '#ffffff', 140);
+    // Goals
+    fc.rect(x + 4, y + 18, 5, 12, '#0a0614');
+    fc.rect(x + 99, y + 18, 5, 12, '#0a0614');
+    // Steel rods & red/blue player figures!
+    for (let r = 0; r < 6; r++) {
+      const rx = x + 18 + r * 14;
+      fc.rect(rx, y + 2, 2, 44, '#cbd5e8');
+      const teamCol = r % 2 === 0 ? '#ff4d8d' : '#38e8ff';
+      fc.rect(rx - 1, y + 15, 4, 4, teamCol);
+      fc.rect(rx - 1, y + 27, 4, 4, teamCol);
+      // Rubber handles sticking out top/bottom
+      fc.rect(rx - 1, y + 1, 4, 3, '#140c24');
+      fc.rect(rx - 1, y + 44, 4, 3, '#140c24');
+    }
+    fc.rect(x + 52, y + 22, 4, 4, '#ffffff');
   });
 
   return { furnitureCanvas: fc, furnitureFrames: frames };

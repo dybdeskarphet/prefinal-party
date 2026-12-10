@@ -2,10 +2,13 @@ import { ROOM_HEIGHT, ROOM_WIDTH, TILE } from '../../../src/shared/constants';
 import {
   ARCADE_ZONE,
   BAR_ZONE,
+  CHILL_ZONE,
   DANCE_FLOOR,
   DJ_STAGE,
   ENTRY_CARPET,
   ENTRY_MAT,
+  INTERIOR_WALLS,
+  STUDY_ZONE,
   TERRACE_DECK,
   TERRACE_DOORS,
   TERRACE_WALL_H,
@@ -14,8 +17,9 @@ import {
 } from '../../../src/shared/roomMap';
 import { PixelCanvas, drawPixelText } from '../pixelCanvas';
 
-// Rooftop teak terrace deck, glass partition + sliding TERAS doors,
-// PREFİNAL PARTİSİ neon sign, indoor club floor, VIP/Bar/Arcade/Entry/DJ/DanceFloor zones, and perimeter walls.
+// Rooftop teak terrace deck, glass partition + 3 sliding TERAS doors,
+// PREFİNAL PARTİSİ neon sign, 5 themed indoor rooms (Study, Karaoke/VIP, Grand Hall, Çay Lounge, Game/Arcade),
+// and sleek neon interior partition walls.
 export function drawVenueFloors(pc: PixelCanvas): void {
   const INDOOR_TOP = TERRACE_WALL_Y + TERRACE_WALL_H; // y = 238
 
@@ -43,7 +47,7 @@ export function drawVenueFloors(pc: PixelCanvas): void {
     }
   }
 
-  // --- GLASS PARTITION WALL & SLIDING PATIO DOORS ---
+  // --- GLASS PARTITION WALL & 3 SLIDING PATIO DOORS ---
   {
     const wy = TERRACE_WALL_Y;
     const wh = TERRACE_WALL_H;
@@ -78,7 +82,7 @@ export function drawVenueFloors(pc: PixelCanvas): void {
     drawPixelText(pc, 'PREFİNAL PARTİSİ', bx + bw / 2, by + bh / 2 + 1, '#fff6cc', '#ff4d8d', 3);
   }
 
-  // --- INDOOR GRAND NEON CLUB FLOOR ---
+  // --- INDOOR GRAND NEON CLUB BASE FLOOR ---
   pc.rect(TILE, INDOOR_TOP, ROOM_WIDTH - TILE * 2, ROOM_HEIGHT - INDOOR_TOP - TILE, '#1a142b');
   const floorCols = ['#1c1630', '#201936', '#181229', '#231b3b'];
   for (let py = INDOOR_TOP; py < ROOM_HEIGHT - TILE; py += 16) {
@@ -97,7 +101,31 @@ export function drawVenueFloors(pc: PixelCanvas): void {
     }
   }
 
-  // --- ZONE 1: VIP VELVET TERRACE ---
+  // --- ROOM 1 (TOP-LEFT): SON GECE DERSLİĞİ (Warm Library Hardwood Floor) ---
+  {
+    const r = STUDY_ZONE;
+    pc.rect(r.x, r.y, r.w, r.h, '#2e1f1c');
+    const oak = ['#382621', '#402c25', '#32221e', '#463029'];
+    for (let y = r.y; y < r.y + r.h; y += 10) {
+      const rIdx = Math.floor((y - r.y) / 10);
+      const off = (rIdx % 2) * 22;
+      for (let x = r.x; x < r.x + r.w + 44; x += 44) {
+        const sx = Math.max(r.x, x - off);
+        const ex = Math.min(r.x + r.w, sx + 44);
+        if (ex - sx <= 0) continue;
+        pc.rect(sx, y, ex - sx, Math.min(10, r.y + r.h - y), oak[(rIdx + Math.floor(x / 44)) & 3]);
+        pc.rect(sx, y, ex - sx, 1, '#543b31', 75);
+        pc.rect(sx, y + 9, ex - sx, 1, '#1c110f', 160);
+      }
+    }
+    pc.boxOutline(r.x + 2, r.y + 2, r.w - 4, r.h - 4, '#2ee6a6', 110);
+    // Green library runner under study desk
+    pc.rect(r.x + 52, r.y + 136, 208, 128, '#16382f');
+    pc.boxOutline(r.x + 56, r.y + 140, 200, 120, '#ffd166', 140);
+    drawPixelText(pc, 'DERSLİK', r.x + r.w - 64, r.y + r.h - 16, '#9effdb', '#132b24', 2);
+  }
+
+  // --- ROOM 2 (BOTTOM-LEFT): KARAOKE & VIP VELVET LOUNGE ---
   {
     const r = VIP_ZONE;
     pc.rect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, '#0a0614');
@@ -105,18 +133,50 @@ export function drawVenueFloors(pc: PixelCanvas): void {
     pc.boxOutline(r.x + 3, r.y + 3, r.w - 6, r.h - 6, '#ffd166', 190);
     pc.rect(r.x + 7, r.y + 7, r.w - 14, r.h - 14, '#3d1c52');
     pc.boxOutline(r.x + 11, r.y + 11, r.w - 22, r.h - 22, '#ff4d8d', 165);
-    for (let dy = r.y + 28; dy < r.y + r.h - 24; dy += 32) {
-      for (let dx = r.x + 28; dx < r.x + r.w - 24; dx += 32) {
-        pc.px(dx, dy - 4, '#ffd166', 170);
-        pc.rect(dx - 2, dy - 2, 5, 5, '#ff4d8d', 110);
+    for (let dy = r.y + 28; dy < r.y + r.h - 24; dy += 36) {
+      for (let dx = r.x + 28; dx < r.x + r.w - 24; dx += 36) {
+        pc.px(dx, dy - 4, '#ffd166', 155);
+        pc.rect(dx - 2, dy - 2, 5, 5, '#ff4d8d', 95);
         pc.rect(dx - 1, dy - 1, 3, 3, '#3d1c52');
-        pc.px(dx, dy + 4, '#ffd166', 170);
+        pc.px(dx, dy + 4, '#ffd166', 155);
       }
     }
-    drawPixelText(pc, 'VIP', r.x + r.w - 28, r.y + r.h / 2, '#ffd166', '#210c2e', 2);
+    drawPixelText(pc, 'KARAOKE & VIP', r.x + r.w / 2, r.y + r.h - 18, '#ffd166', '#210c2e', 2);
   }
 
-  // --- ZONE 2: CHECKERED NEON BAR FLOOR ---
+  // --- ROOM 3 (TOP-RIGHT): ÇAY & SOHBET LOUNGE (Warm Anatolian Kilim Carpet!) ---
+  {
+    const r = CHILL_ZONE;
+    pc.rect(r.x, r.y, r.w, r.h, '#2d1c29');
+    pc.boxOutline(r.x + 2, r.y + 2, r.w - 4, r.h - 4, '#ff7a45', 135);
+    // Warm traditional geometric kilim carpet in center
+    const kx = r.x + 74, ky = r.y + 84, kw = 290, kh = 196;
+    pc.rect(kx - 2, ky - 2, kw + 4, kh + 4, '#140b14');
+    pc.rect(kx, ky, kw, kh, '#6b1d2f');
+    pc.boxOutline(kx + 4, ky + 4, kw - 8, kh - 8, '#ffd166', 210);
+    pc.rect(kx + 10, ky + 10, kw - 20, kh - 20, '#852538');
+    pc.boxOutline(kx + 14, ky + 14, kw - 28, kh - 28, '#38e8ff', 140);
+    for (let dy = ky + 28; dy < ky + kh - 20; dy += 28) {
+      for (let dx = kx + 28; dx < kx + kw - 20; dx += 28) {
+        pc.rect(dx - 3, dy - 3, 7, 7, '#ffd166', 150);
+        pc.rect(dx - 1, dy - 1, 3, 3, '#2d1c29');
+      }
+    }
+    drawPixelText(pc, 'ÇAY & SOHBET', r.x + r.w / 2, r.y + r.h - 16, '#ffd166', '#261018', 2);
+  }
+
+  // --- ROOM 4 (BOTTOM-RIGHT): RETRO SYNTHWAVE OYUN & ARCADE ODASI ---
+  {
+    const r = ARCADE_ZONE;
+    pc.rect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, '#0a0614');
+    pc.rect(r.x, r.y, r.w, r.h, '#120e29');
+    for (let x = r.x; x < r.x + r.w; x += 16) pc.rect(x, r.y, 1, r.h, '#38e8ff', 50);
+    for (let y = r.y; y < r.y + r.h; y += 16) pc.rect(r.x, y, r.w, 1, '#b56cff', 60);
+    pc.boxOutline(r.x, r.y, r.w, r.h, '#38e8ff', 200);
+    drawPixelText(pc, 'OYUN & ARCADE', r.x + r.w / 2, r.y + r.h - 16, '#38e8ff', '#1a0c33', 2);
+  }
+
+  // --- CENTER HALL ZONES: BAR, ENTRANCE, DJ STAGE, DANCE FLOOR ---
   {
     const r = BAR_ZONE;
     pc.rect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, '#0a0614');
@@ -132,18 +192,6 @@ export function drawVenueFloors(pc: PixelCanvas): void {
     pc.boxOutline(r.x + 2, r.y + 2, r.w - 4, r.h - 4, '#38e8ff', 95);
   }
 
-  // --- ZONE 3: RETRO SYNTHWAVE ARCADE GRID ---
-  {
-    const r = ARCADE_ZONE;
-    pc.rect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, '#0a0614');
-    pc.rect(r.x, r.y, r.w, r.h, '#120e29');
-    for (let x = r.x; x < r.x + r.w; x += 16) pc.rect(x, r.y, 1, r.h, '#38e8ff', 55);
-    for (let y = r.y; y < r.y + r.h; y += 16) pc.rect(r.x, y, r.w, 1, '#b56cff', 65);
-    pc.boxOutline(r.x, r.y, r.w, r.h, '#38e8ff', 200);
-    drawPixelText(pc, 'ARCADE', r.x + r.w / 2, r.y + r.h - 14, '#38e8ff', '#1a0c33', 2);
-  }
-
-  // --- ZONE 4: GRAND VELVET ENTRANCE RUNNER ---
   {
     const r = ENTRY_CARPET;
     pc.rect(r.x - 2, r.y, r.w + 4, r.h, '#0a0614');
@@ -158,7 +206,6 @@ export function drawVenueFloors(pc: PixelCanvas): void {
     drawPixelText(pc, 'HOŞ GELDİN', ENTRY_MAT.x + ENTRY_MAT.w / 2, ENTRY_MAT.y + ENTRY_MAT.h / 2, '#fff0a8', '#3b1536', 2);
   }
 
-  // --- ZONE 5: ELEVATED TOP-CENTER DJ STAGE PLATFORM ---
   {
     const s = DJ_STAGE;
     pc.rect(s.x - 4, s.y + s.h, s.w + 8, 8, '#080510', 165);
@@ -176,7 +223,6 @@ export function drawVenueFloors(pc: PixelCanvas): void {
     }
   }
 
-  // --- ZONE 6: HUGE CENTERPIECE DANCE FLOOR FRAME (544x304) ---
   {
     const df = DANCE_FLOOR;
     pc.rect(df.x - 10, df.y - 10, df.w + 20, df.h + 20, '#0a0614');
@@ -196,7 +242,25 @@ export function drawVenueFloors(pc: PixelCanvas): void {
     }
   }
 
-  // Outer perimeter side & bottom walls (leaving panoramic sky & railing open at top)
+  // --- SLEEK INTERIOR ROOM PARTITION WALLS (with glowing neon doorway posts!) ---
+  for (const w of INTERIOR_WALLS) {
+    pc.rect(w.x - 1, w.y - 1, w.w + 2, w.h + 2, '#090612');
+    pc.rect(w.x, w.y, w.w, w.h, '#22173d');
+    if (w.w > w.h) {
+      // Horizontal partition wall
+      pc.rect(w.x, w.y, w.w, 4, '#36275e');
+      pc.rect(w.x, w.y + 1, w.w, 1, '#ff4d8d', 180);
+      pc.rect(w.x, w.y + w.h - 2, w.w, 2, '#100a1f');
+    } else {
+      // Vertical partition wall
+      pc.rect(w.x + 2, w.y, w.w - 4, w.h, '#2d1f52');
+      pc.rect(w.x + 6, w.y, 4, w.h, '#38e8ff', 90);
+      pc.rect(w.x + 1, w.y, 1, w.h, '#b56cff', 140);
+      pc.rect(w.x + w.w - 2, w.y, 1, w.h, '#b56cff', 140);
+    }
+  }
+
+  // Outer perimeter side & bottom walls
   pc.rect(0, 104, TILE, ROOM_HEIGHT - 104, '#0d081a');
   pc.rect(ROOM_WIDTH - TILE, 104, TILE, ROOM_HEIGHT - 104, '#0d081a');
   pc.rect(0, ROOM_HEIGHT - TILE, ROOM_WIDTH, TILE, '#0d081a');
