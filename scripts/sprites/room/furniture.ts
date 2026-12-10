@@ -489,93 +489,89 @@ export function generateFurnitureSheet(): {
     drawPixelText(fc, '2026', x + 36, y + 9, '#fff9db', '#521034', 1);
   });
 
-  // Study Room Chalkboard / Prefinal Memory Board (132x48)
-  slot('chalkboard', 790, 0, 132, 48, (x, y) => {
-    fc.rect(x + 3, y + 43, 126, 5, '#080510', 135);
-    fc.rect(x, y, 132, 44, '#1a0e0c');
-    fc.rect(x + 2, y + 2, 128, 40, '#8c5532');
-    fc.rect(x + 6, y + 6, 120, 32, '#14382c');
-    fc.rect(x + 8, y + 8, 116, 28, '#1a4a3a');
-    drawPixelText(fc, 'İYİ BİR EM...', x + 66, y + 17, '#f2f7f4', '#0e2920', 2);
-    // Cute colorful sticky notes pinned on board
-    fc.rect(x + 14, y + 26, 12, 8, '#ffd166');
-    fc.rect(x + 30, y + 27, 12, 7, '#ff85c0');
-    fc.rect(x + 90, y + 26, 12, 8, '#38e8ff');
-    fc.rect(x + 106, y + 27, 11, 7, '#2ee6a6');
-    // Chalk tray
-    fc.rect(x + 6, y + 38, 120, 3, '#b57448');
-    fc.rect(x + 56, y + 37, 10, 2, '#ffffff');
-    fc.rect(x + 70, y + 37, 8, 2, '#ffd166');
-  });
+  // Grand Illuminated New Year's Wish Tree (92x112)
+  slot('wish_tree', 790, 0, 92, 112, (x, y) => {
+    // Cozy round floor shadow & wooden tree stand
+    fc.roundRect(x + 16, y + 100, 60, 11, '#080510', 145);
+    fc.rect(x + 38, y + 92, 16, 14, '#1a0e0c');
+    fc.rect(x + 40, y + 93, 12, 12, '#6b3a22');
+    fc.rect(x + 34, y + 101, 24, 5, '#b81d38');
+    fc.rect(x + 36, y + 102, 20, 2, '#ffd166');
 
-  // Study Room Bookshelf (52x52)
-  slot('bookshelf', 620, 58, 52, 52, (x, y) => {
-    fc.rect(x + 3, y + 46, 46, 6, '#080510', 135);
-    fc.rect(x, y, 52, 48, '#1a0e0c');
-    fc.rect(x + 2, y + 2, 48, 44, '#6e4028');
-    fc.rect(x + 4, y + 4, 44, 40, '#361e16');
-    const bookCols = ['#ff4d8d', '#38e8ff', '#ffd166', '#2ee6a6', '#b56cff', '#ff7a45', '#cbd5e8'];
-    for (let row = 0; row < 3; row++) {
-      const sy = y + 5 + row * 13;
-      fc.rect(x + 4, sy + 10, 44, 3, '#7d4a2e');
-      for (let i = 0; i < 8; i++) {
-        const bh = 8 + ((i + row) % 3);
-        fc.rect(x + 6 + i * 5, sy + (10 - bh), 4, bh, bookCols[(i * 3 + row) % bookCols.length]);
-      }
+    // Layered lush pixel-art pine tiers (bottom to top!)
+    const tiers: [number, number, number][] = [
+      [8, 76, 20],
+      [14, 62, 18],
+      [20, 48, 17],
+      [26, 35, 16],
+      [32, 23, 14],
+      [38, 14, 11],
+    ];
+    for (const [inset, ty, th] of tiers) {
+      const tw = 92 - inset * 2;
+      fc.roundRect(x + inset, y + ty, tw, th, '#0b241b');
+      fc.roundRect(x + inset + 2, y + ty + 1, tw - 4, th - 3, '#134d36');
+      fc.roundRect(x + inset + 4, y + ty + 2, tw - 10, th - 7, '#1d6e4c');
+      fc.rect(x + inset + 6, y + ty + 2, Math.max(4, Math.floor(tw * 0.4)), 3, '#2aa36d');
     }
+
+    // Golden garland zig-zags & glowing holiday ornaments
+    const ornaments: [number, number, string][] = [
+      [44, 24, '#ffd166'], [36, 36, '#ff4d8d'], [54, 38, '#38e8ff'],
+      [28, 52, '#ffd166'], [46, 50, '#ff4d8d'], [62, 54, '#ffd166'],
+      [22, 68, '#38e8ff'], [38, 66, '#ffd166'], [54, 68, '#ff4d8d'], [68, 68, '#2ee6a6'],
+      [16, 84, '#ff4d8d'], [32, 82, '#38e8ff'], [48, 84, '#ffd166'], [64, 82, '#ff4d8d'], [74, 85, '#38e8ff'],
+    ];
+    for (const [ox, oy, col] of ornaments) {
+      fc.rect(x + ox - 1, y + oy - 1, 5, 5, '#0a0614');
+      fc.rect(x + ox, y + oy, 3, 3, col);
+      fc.px(x + ox, y + oy, '#ffffff');
+    }
+
+    // Radiant Golden Star perched on top!
+    fc.rect(x + 44, y + 1, 4, 14, '#ffd166');
+    fc.rect(x + 39, y + 6, 14, 4, '#ffd166');
+    fc.rect(x + 41, y + 4, 10, 8, '#ffe382');
+    fc.rect(x + 44, y + 6, 4, 4, '#ffffff');
   });
 
-  // Study Coffee Machine (48x44)
-  slot('coffee_machine', 678, 58, 48, 44, (x, y) => {
+  // Wrapped Holiday Gift Pile (44x34)
+  slot('gift_pile', 892, 0, 44, 34, (x, y) => {
+    fc.rect(x + 3, y + 28, 38, 6, '#080510', 140);
+    // Left crimson gift box
+    fc.rect(x + 2, y + 12, 20, 18, '#0a0614');
+    fc.rect(x + 4, y + 14, 16, 14, '#d62849');
+    fc.rect(x + 10, y + 14, 4, 14, '#ffd166');
+    fc.rect(x + 4, y + 19, 16, 3, '#ffd166');
+    fc.rect(x + 8, y + 10, 8, 3, '#ffd166');
+    // Right cyan gift box
+    fc.rect(x + 22, y + 14, 20, 16, '#0a0614');
+    fc.rect(x + 24, y + 16, 16, 12, '#1d6fa5');
+    fc.rect(x + 30, y + 16, 4, 12, '#ff4d8d');
+    fc.rect(x + 24, y + 20, 16, 3, '#ff4d8d');
+    fc.rect(x + 28, y + 12, 8, 3, '#ff4d8d');
+    // Top gold mini box
+    fc.rect(x + 13, y + 3, 16, 12, '#0a0614');
+    fc.rect(x + 15, y + 5, 12, 8, '#2ee6a6');
+    fc.rect(x + 19, y + 5, 4, 8, '#ffffff');
+    fc.rect(x + 17, y + 2, 8, 3, '#ff4d8d');
+  });
+
+  // Hot Coffee / Cocoa Counter (48x44)
+  slot('coffee_machine', 620, 58, 48, 44, (x, y) => {
     fc.rect(x + 4, y + 38, 40, 6, '#080510', 135);
     fc.rect(x + 2, y + 20, 44, 20, '#0a0614');
     fc.rect(x + 4, y + 22, 40, 16, '#5c3422');
     fc.rect(x + 4, y + 22, 40, 3, '#ffd166');
-    // Espresso machine body
     fc.rect(x + 8, y + 2, 32, 22, '#0a0614');
     fc.rect(x + 10, y + 4, 28, 18, '#383d54');
     fc.rect(x + 12, y + 6, 24, 5, '#cbd5e8');
     fc.rect(x + 14, y + 7, 4, 3, '#2ee6a6');
     fc.rect(x + 20, y + 7, 4, 3, '#ff4d8d');
     fc.rect(x + 15, y + 13, 18, 8, '#161124');
-    // Coffee pot inside
     fc.rect(x + 19, y + 15, 10, 6, '#7a4424');
     fc.rect(x + 20, y + 16, 4, 3, '#c48358');
     drawPixelText(fc, 'KAHVE', x + 24, y + 31, '#ffe3b3', '#24120c', 1);
-  });
-
-  // Study Desk with Green Banker Lamps & Open Books (156x54)
-  slot('study_desk', 732, 58, 156, 54, (x, y) => {
-    fc.rect(x + 4, y + 48, 148, 6, '#080510', 140);
-    fc.rect(x + 8, y + 34, 8, 16, '#4d2b1b');
-    fc.rect(x + 140, y + 34, 8, 16, '#4d2b1b');
-    fc.rect(x, y + 4, 156, 36, '#1a0e0c');
-    fc.rect(x + 2, y + 6, 152, 32, '#7d4a2d');
-    fc.rect(x + 4, y + 8, 148, 26, '#9c603c');
-    fc.rect(x + 4, y + 8, 148, 2, '#ba784e');
-    // Open textbooks & notes
-    for (const bx of [20, 96]) {
-      fc.rect(x + bx, y + 14, 26, 14, '#f5efe6');
-      fc.rect(x + bx + 12, y + 14, 2, 14, '#cbd5e8');
-      fc.rect(x + bx + 3, y + 17, 7, 2, '#475569');
-      fc.rect(x + bx + 16, y + 17, 7, 2, '#475569');
-      fc.rect(x + bx + 3, y + 21, 7, 2, '#ff4d8d');
-    }
-    // Glowing green banker lamp in center!
-    fc.rect(x + 73, y + 16, 10, 6, '#ffd166');
-    fc.rect(x + 76, y + 10, 4, 8, '#d49a2a');
-    fc.roundRect(x + 68, y + 4, 20, 9, '#125c3e');
-    fc.rect(x + 70, y + 6, 16, 5, '#2ee6a6');
-    fc.rect(x + 72, y + 7, 8, 2, '#9effdb');
-  });
-
-  // Study Chair (24x24)
-  slot('study_chair', 620, 116, 24, 24, (x, y) => {
-    fc.rect(x + 4, y + 20, 16, 4, '#080510', 130);
-    fc.rect(x + 4, y + 2, 16, 18, '#1a0e0c');
-    fc.rect(x + 5, y + 3, 14, 7, '#75442b');
-    fc.rect(x + 5, y + 10, 14, 8, '#1e5c4a');
-    fc.rect(x + 6, y + 11, 12, 3, '#2ee6a6');
   });
 
   // Mini Karaoke Neon Stage (136x64)

@@ -28,11 +28,9 @@ export type FurnitureKind =
   | 'firepit'
   | 'terrace_bench'
   | 'photo_arch'
-  | 'chalkboard'
-  | 'bookshelf'
+  | 'wish_tree'
+  | 'gift_pile'
   | 'coffee_machine'
-  | 'study_desk'
-  | 'study_chair'
   | 'karaoke_stage'
   | 'mic_stand'
   | 'disco_switch'
@@ -55,7 +53,8 @@ export type PropActionKind =
   | 'confetti'
   | 'disco_theme'
   | 'karaoke'
-  | 'memory_board'
+  | 'wish_tree'
+  | 'gift_box'
   | 'gacha'
   | 'play_tavla'
   | 'play_darts'
@@ -152,7 +151,7 @@ export const WALK_BOUNDS = {
 };
 
 // Named Room Floor Zones
-export const STUDY_ZONE: Rect = { x: 24, y: 244, w: 438, h: 386 };
+export const NEWYEAR_ZONE: Rect = { x: 24, y: 244, w: 438, h: 386 };
 export const VIP_ZONE: Rect = { x: 24, y: 658, w: 438, h: 406 };
 export const CHILL_ZONE: Rect = { x: 1458, y: 244, w: 438, h: 386 };
 export const ARCADE_ZONE: Rect = { x: 1458, y: 658, w: 438, h: 406 };
@@ -188,6 +187,8 @@ export const LANDMARKS = {
   discoSwitchY: 282,
   karaokeMicX: 114,
   karaokeMicY: 732,
+  wishTreeX: 186,
+  wishTreeY: 326,
   firepitX: 132,
   firepitY: 164,
   snailGlowX: 1861,
@@ -433,93 +434,53 @@ export const FURNITURE: readonly FurnitureItem[] = [
   },
 
   // =========================================================================
-  // 2. TOP-LEFT ROOM: "SON GECE DERSLİĞİ" (Study Parody Room + Memory Board + Coffee!)
+  // 2. TOP-LEFT ROOM: "YILBAŞI LOUNGE" (Wish Tree + Gifts + Hot Coffee Bar + Photo Booth + Cozy Sofa!)
   // =========================================================================
-  { id: 'study-shelf-1', kind: 'bookshelf', x: 34, y: 246, w: 52, h: 52, colY: 274, colH: 22 },
   {
-    id: 'study-chalkboard',
-    kind: 'chalkboard',
-    x: 100,
-    y: 246,
-    w: 132,
-    h: 48,
-    colY: 272,
-    colH: 20,
-    glow: { color: 0x2ee6a6, size: 120, alpha: 0.14, freq: 1.5 },
-    action: { kind: 'memory_board', label: '📝 Hatıra Panosu', range: 82 },
+    id: 'gift-pile-l',
+    kind: 'gift_pile',
+    x: 68,
+    y: 344,
+    w: 44,
+    h: 34,
+    colY: 356,
+    colH: 18,
+    action: { kind: 'gift_box', label: '🎁 Hediyeye Bak', range: 70 },
   },
-  { id: 'study-shelf-2', kind: 'bookshelf', x: 246, y: 246, w: 52, h: 52, colY: 274, colH: 22 },
   {
-    id: 'study-coffee',
+    id: 'wish-tree',
+    kind: 'wish_tree',
+    x: 140,
+    y: 266,
+    w: 92,
+    h: 112,
+    colY: 344,
+    colH: 30,
+    glow: { color: 0xffd166, size: 220, alpha: 0.24, freq: 2.6, offsetY: -14 },
+    action: { kind: 'wish_tree', label: '🎄 Dilek Kağıdı As', range: 94 },
+  },
+  {
+    id: 'gift-pile-r',
+    kind: 'gift_pile',
+    x: 248,
+    y: 344,
+    w: 44,
+    h: 34,
+    colY: 356,
+    colH: 18,
+    action: { kind: 'gift_box', label: '🎁 Hediyeye Bak', range: 70 },
+  },
+  {
+    id: 'newyear-coffee',
     kind: 'coffee_machine',
-    x: 318,
+    x: 326,
     y: 254,
     w: 48,
     h: 44,
     colY: 274,
     colH: 22,
     glow: { color: 0xffd166, size: 96, alpha: 0.18, freq: 2.4 },
-    action: { kind: 'grab_item', label: '☕ Filtre Kahve Al', items: ['coffee'], range: 74 },
-  },
-  // Study Group Desk + 4 Sittable Study Chairs
-  {
-    id: 'study-chair-1',
-    kind: 'study_chair',
-    x: 132,
-    y: 382,
-    w: 24,
-    h: 24,
-    colY: 390,
-    colH: 14,
-    seats: [{ x: 144, y: 397, dir: 0, standX: 144, standY: 368, sortY: 408, sitDrop: 3 }],
-    action: { kind: 'sit', label: '📚 Ders Çalış (Otur)', range: 56 },
-  },
-  {
-    id: 'study-chair-2',
-    kind: 'study_chair',
-    x: 204,
-    y: 382,
-    w: 24,
-    h: 24,
-    colY: 390,
-    colH: 14,
-    seats: [{ x: 216, y: 397, dir: 0, standX: 216, standY: 368, sortY: 408, sitDrop: 3 }],
-    action: { kind: 'sit', label: '📚 Ders Çalış (Otur)', range: 56 },
-  },
-  {
-    id: 'study-desk',
-    kind: 'study_desk',
-    x: 102,
-    y: 416,
-    w: 156,
-    h: 54,
-    colY: 430,
-    colH: 36,
-    glow: { color: 0x2ee6a6, size: 130, alpha: 0.18, freq: 1.4, offsetY: -6 },
-  },
-  {
-    id: 'study-chair-3',
-    kind: 'study_chair',
-    x: 132,
-    y: 480,
-    w: 24,
-    h: 24,
-    colY: 488,
-    colH: 14,
-    seats: [{ x: 144, y: 495, dir: 1, standX: 144, standY: 520, sortY: 506, sitDrop: 3 }],
-    action: { kind: 'sit', label: '📚 Ders Çalış (Otur)', range: 56 },
-  },
-  {
-    id: 'study-chair-4',
-    kind: 'study_chair',
-    x: 204,
-    y: 480,
-    w: 24,
-    h: 24,
-    colY: 488,
-    colH: 14,
-    seats: [{ x: 216, y: 495, dir: 1, standX: 216, standY: 520, sortY: 506, sitDrop: 3 }],
-    action: { kind: 'sit', label: '📚 Ders Çalış (Otur)', range: 56 },
+    action: { kind: 'grab_item', label: '☕ Sıcak Kahve Al', items: ['coffee'], range: 74 },
   },
   {
     id: 'photobooth',
@@ -533,7 +494,33 @@ export const FURNITURE: readonly FurnitureItem[] = [
     glow: { color: 0x38e8ff, size: 150, alpha: 0.19, freq: 1.8 },
     action: { kind: 'take_photo', label: '📸 Foto Çek!', range: 82 },
   },
-  { id: 'plant-study', kind: 'plant', x: 38, y: 568, w: 34, h: 46, colY: 592, colH: 18 },
+  {
+    id: 'newyear-sofa',
+    kind: 'couch_3_u',
+    x: 122,
+    y: 520,
+    w: 126,
+    h: 44,
+    colY: 532,
+    colH: 24,
+    frontOverlayOffsetY: 22,
+    seats: make3SeatsH(122, 548, 1, 504, 548, 2),
+    action: { kind: 'sit', label: '🛋️ Koltuğa Otur (3 Kişilik)', range: 70 },
+  },
+  { id: 'bistro-ny-1', kind: 'bistro', x: 58, y: 452, w: 40, h: 40, colY: 468, colH: 20 },
+  { id: 'bistro-ny-2', kind: 'bistro', x: 278, y: 452, w: 40, h: 40, colY: 468, colH: 20 },
+  {
+    id: 'lamp-ny',
+    kind: 'neon_lamp',
+    x: 40,
+    y: 254,
+    w: 24,
+    h: 52,
+    colY: 286,
+    colH: 18,
+    glow: { color: 0x2ee6a6, size: 150, alpha: 0.2, freq: 2.0 },
+  },
+  { id: 'plant-ny', kind: 'plant', x: 38, y: 568, w: 34, h: 46, colY: 592, colH: 18 },
 
   // =========================================================================
   // 3. BOTTOM-LEFT ROOM: "KARAOKE & VIP LOUNGE"

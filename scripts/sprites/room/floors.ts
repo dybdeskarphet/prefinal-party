@@ -8,7 +8,7 @@ import {
   ENTRY_CARPET,
   ENTRY_MAT,
   INTERIOR_WALLS,
-  STUDY_ZONE,
+  NEWYEAR_ZONE,
   TERRACE_DECK,
   TERRACE_DOORS,
   TERRACE_WALL_H,
@@ -101,28 +101,29 @@ export function drawVenueFloors(pc: PixelCanvas): void {
     }
   }
 
-  // --- ROOM 1 (TOP-LEFT): SON GECE DERSLİĞİ (Warm Library Hardwood Floor) ---
+  // --- ROOM 1 (TOP-LEFT): YILBAŞI LOUNGE (Festive Pine & Crimson Velvet Carpet!) ---
   {
-    const r = STUDY_ZONE;
-    pc.rect(r.x, r.y, r.w, r.h, '#2e1f1c');
-    const oak = ['#382621', '#402c25', '#32221e', '#463029'];
-    for (let y = r.y; y < r.y + r.h; y += 10) {
-      const rIdx = Math.floor((y - r.y) / 10);
-      const off = (rIdx % 2) * 22;
-      for (let x = r.x; x < r.x + r.w + 44; x += 44) {
-        const sx = Math.max(r.x, x - off);
-        const ex = Math.min(r.x + r.w, sx + 44);
-        if (ex - sx <= 0) continue;
-        pc.rect(sx, y, ex - sx, Math.min(10, r.y + r.h - y), oak[(rIdx + Math.floor(x / 44)) & 3]);
-        pc.rect(sx, y, ex - sx, 1, '#543b31', 75);
-        pc.rect(sx, y + 9, ex - sx, 1, '#1c110f', 160);
+    const r = NEWYEAR_ZONE;
+    pc.rect(r.x, r.y, r.w, r.h, '#162925');
+    pc.boxOutline(r.x + 2, r.y + 2, r.w - 4, r.h - 4, '#ffd166', 170);
+    pc.boxOutline(r.x + 6, r.y + 6, r.w - 12, r.h - 12, '#ff4d8d', 120);
+    // Subtle festive snowflake/star tile accents
+    for (let y = r.y + 24; y < r.y + r.h - 20; y += 36) {
+      for (let x = r.x + 24; x < r.x + r.w - 20; x += 36) {
+        pc.px(x, y, '#ffd166', 90);
+        pc.px(x + 1, y, '#9effdb', 55);
+        pc.px(x - 1, y, '#9effdb', 55);
+        pc.px(x, y + 1, '#9effdb', 55);
+        pc.px(x, y - 1, '#9effdb', 55);
       }
     }
-    pc.boxOutline(r.x + 2, r.y + 2, r.w - 4, r.h - 4, '#2ee6a6', 110);
-    // Green library runner under study desk
-    pc.rect(r.x + 52, r.y + 136, 208, 128, '#16382f');
-    pc.boxOutline(r.x + 56, r.y + 140, 200, 120, '#ffd166', 140);
-    drawPixelText(pc, 'DERSLİK', r.x + r.w - 64, r.y + r.h - 16, '#9effdb', '#132b24', 2);
+    // Warm crimson holiday rug centered under the New Year's Wish Tree!
+    const rx = r.x + 42, ry = r.y + 84, rw = 240, rh = 132;
+    pc.rect(rx - 2, ry - 2, rw + 4, rh + 4, '#0c0814');
+    pc.rect(rx, ry, rw, rh, '#63182e');
+    pc.boxOutline(rx + 4, ry + 4, rw - 8, rh - 8, '#ffd166', 210);
+    pc.rect(rx + 8, ry + 8, rw - 16, rh - 16, '#7a1f39');
+    drawPixelText(pc, 'YILBAŞI', r.x + r.w - 66, r.y + r.h - 16, '#ffd166', '#2b0d18', 2);
   }
 
   // --- ROOM 2 (BOTTOM-LEFT): KARAOKE & VIP VELVET LOUNGE ---
