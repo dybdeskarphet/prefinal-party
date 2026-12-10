@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { createGameLogger } from '../src/server/logger';
 import { getItemIndex } from '../src/shared/items';
 import { decodeBinaryTick, type ServerJsonMessage } from '../src/shared/protocol';
+import { LANDMARKS } from '../src/shared/roomMap';
 
 const TEST_PORT = 39481;
 const TEST_PASS = 'test-party-secret-42';
@@ -162,78 +163,84 @@ describe('server end-to-end integration', () => {
     }
   });
 
-  test('player join, ping/pong, Şeytan Güldüren hold, censored chat, beat drop CD, and token resume', async () => {
-    const player = await openWs();
-    let savedToken = '';
-    try {
-      // Messy captcha (" .e  m. ") must be accepted
-      player.ws.send(JSON.stringify({ t: 'join', name: 'TestGuest', captcha: ' .e  m. ' }));
-      const welcome = await player.nextJson((m) => m.t === 'welcome');
-      if (welcome.t !== 'welcome') throw new Error('Expected welcome');
-      savedToken = welcome.token;
-      expect(savedToken.length).toBeGreaterThan(8);
+  test(
+    'player join, ping/pong, held items (0..9), censored chat, beat drop CD, disco theme, and token resume',
+    async () => {
+      const player = await openWs();
+      let savedToken = '';
+      try {
+        // Messy captcha (" .e  m. ") must be accepted
+        player.ws.send(JSON.stringify({ t: 'join', name: 'TestGuest', captcha: ' .e  m. ' }));
+        const welcome = await player.nextJson((m) => m.t === 'welcome');
+        if (welcome.t !== 'welcome') throw new Error('Expected welcome');
+        savedToken = welcome.token;
+        expect(savedToken.length).toBeGreaterThan(8);
+        expect(welcome.boardNotes?.length).toBeGreaterThanOrEqual(2);
 
-      // Heartbeat ping -> pong
-      player.ws.send(JSON.stringify({ t: 'ping' }));
-      const pong = await player.nextJson((m) => m.t === 'pong');
-      expect(pong.t).toBe('pong');
+        // Heartbeat ping -> pong
+        player.ws.send(JSON.stringify({ t: 'ping' }));
+        const pong = await player.nextJson((m) => m.t === 'pong');
+        expect(pong.t).toBe('pong');
 
-      // Hold Şeytan Güldüren (index 6) -> appears in binary tick
-      const seytanIdx = getItemIndex('seytan_gulduren');
-      player.ws.send(JSON.stringify({ t: 'hold', item: seytanIdx }));
-      const tick = await player.nextBinary();
-      expect(tick).not.toBeNull();
-      const me = tick!.moved.find((m) => m.id === welcome.id);
-      expect(me?.heldItem).toBe(seytanIdx);
+        // Hold rare Golden Cup (index 9, tests 5-bit heldItem packing!) -> appears in binary tick
+        const cupIdx = getItemIndex('golden_cup');
+        expect(cupIdx).toBe(9);
+        player.ws.send(JSON.stringify({ t: 'hold', item: cupIdx }));
+        const tick = await player.nextBinary();
+        expect(tick).not.toBeNull();
+        const me = tick!.moved.find((m) => m.id === welcome.id);
+        expect(me?.heldItem).toBe(cupIdx);
 
-      // Chat profanity censorship (TR + EN + safe word)
-      player.ws.send(JSON.stringify({ t: 'chat', text: 'sıkıntı yok amk fuck!' }));
-      const chat = await player.nextJson((m) => m.t === 'chat');
-      if (chat.t !== 'chat') throw new Error('Expected chat');
-      expect(chat.text).toBe('sıkıntı yok *** ****!');
+        // Chat profanity censorship (TR inflections/phrases + EN + safe words)
+        player.ws.send(JSON.stringify({ t: 'chat', text: 'sıkıntı yok ebenin amı fuck!' }));
+        const chat = await player.nextJson((m) => m.t === 'chat');
+        if (chat.t !== 'chat') throw new Error('Expected chat');
+        expect(chat.text).toBe('sıkıntı yok ****** *** ****!');
 
-      // Walk into DJ Booth proximity (720, 284), then verify Beat Drop + 10s cooldown
-      const meInit = welcome.players.find((p) => p.id === welcome.id);
-      let xNow = meInit?.x ?? 720;
-      let yNow = meInit?.y ?? 724;
-      const reachDeadline = Date.now() + 5000;
-      while (Math.hypot(xNow - 720, yNow - 284) > 160 && Date.now() < reachDeadline) {
-        const dx = Math.abs(xNow - 720) > 20 ? (xNow < 720 ? 1 : -1) : 0;
-        const dy = yNow > 360 ? -1 : 0;
-        player.ws.send(JSON.stringify({ t: 'in', dx, dy }));
-        const t = await player.nextBinary();
-        const selfTick = t?.moved.find((m) => m.id === welcome.id);
-        if (selfTick) {
-          xNow = selfTick.x;
-          yNow = selfTick.y;
+        // Walk north into DJ Booth proximity, then verify Beat Drop + 10s cooldown
+        const meInit = welcome.players.find((p) => p.id === welcome.id);
+        let xNow = meInit?.x ?? LANDMARKS.djCenterX;
+        let yNow = meInit?.y ?? 940;
+        const reachDeadline = Date.now() + 7500;
+        while (Math.hypot(xNow - LANDMARKS.djCenterX, yNow - LANDMARKS.djCenterY) > 160 && Date.now() < reachDeadline) {
+          const dx = Math.abs(xNow - LANDMARKS.djCenterX) > 20 ? (xNow < LANDMARKS.djCenterX ? 1 : -1) : 0;
+          const dy = yNow > 360 ? -1 : 0;
+          player.ws.send(JSON.stringify({ t: 'in', dx, dy }));
+          const t = await player.nextBinary();
+          const selfTick = t?.moved.find((m) => m.id === welcome.id);
+          if (selfTick) {
+            xNow = selfTick.x;
+            yNow = selfTick.y;
+          }
         }
+        player.ws.send(JSON.stringify({ t: 'in', dx: 0, dy: 0 }));
+        expect(Math.hypot(xNow - LANDMARKS.djCenterX, yNow - LANDMARKS.djCenterY)).toBeLessThanOrEqual(160);
+
+        player.ws.send(JSON.stringify({ t: 'beat' }));
+        const beat = await player.nextJson((m) => m.t === 'beat');
+        expect(beat.t).toBe('beat');
+
+        player.ws.send(JSON.stringify({ t: 'beat' }));
+        const beatCd = await player.nextJson((m) => m.t === 'beat_cd');
+        if (beatCd.t !== 'beat_cd') throw new Error('Expected beat_cd');
+        expect(beatCd.remainMs).toBeGreaterThan(0);
+      } finally {
+        player.close();
       }
-      player.ws.send(JSON.stringify({ t: 'in', dx: 0, dy: 0 }));
-      expect(Math.hypot(xNow - 720, yNow - 284)).toBeLessThanOrEqual(160);
 
-      player.ws.send(JSON.stringify({ t: 'beat' }));
-      const beat = await player.nextJson((m) => m.t === 'beat');
-      expect(beat.t).toBe('beat');
-
-      player.ws.send(JSON.stringify({ t: 'beat' }));
-      const beatCd = await player.nextJson((m) => m.t === 'beat_cd');
-      if (beatCd.t !== 'beat_cd') throw new Error('Expected beat_cd');
-      expect(beatCd.remainMs).toBeGreaterThan(0);
-    } finally {
-      player.close();
-    }
-
-    // Reconnect and resume WITHOUT captcha using the verified session token
-    await Bun.sleep(150);
-    const resumed = await openWs();
-    try {
-      resumed.ws.send(JSON.stringify({ t: 'join', name: 'TestGuest', token: savedToken }));
-      const welcome2 = await resumed.nextJson((m) => m.t === 'welcome');
-      expect(welcome2.t).toBe('welcome');
-    } finally {
-      resumed.close();
-    }
-  });
+      // Reconnect and resume WITHOUT captcha using the verified session token
+      await Bun.sleep(150);
+      const resumed = await openWs();
+      try {
+        resumed.ws.send(JSON.stringify({ t: 'join', name: 'TestGuest', token: savedToken }));
+        const welcome2 = await resumed.nextJson((m) => m.t === 'welcome');
+        expect(welcome2.t).toBe('welcome');
+      } finally {
+        resumed.close();
+      }
+    },
+    12_000
+  );
 
   test('game logger creates daily log file and writes formatted event lines', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'party-logs-'));

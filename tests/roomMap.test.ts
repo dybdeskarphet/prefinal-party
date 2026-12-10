@@ -3,6 +3,8 @@ import { HELD_ITEMS, ITEM_REGISTRY, getItemByIndex, getItemIndex } from '../src/
 import {
   DANCE_FLOOR,
   FURNITURE,
+  INTERIOR_WALLS,
+  LANDMARKS,
   TERRACE_DOORS,
   TERRACE_WALL_Y,
   WALK_BOUNDS,
@@ -34,17 +36,34 @@ describe('item registry', () => {
 });
 
 describe('roomMap collision, seats, and interactive props', () => {
-  test('terrace sliding doors are walkable while partition wall and beyond railing are blocked', () => {
+  test('terrace sliding doors and all interior room doorways are walkable while walls are blocked', () => {
     const midWallY = TERRACE_WALL_Y + 13;
-    // Center of both sliding patio doors must be walkable
     for (const door of TERRACE_DOORS) {
       const midX = (door.x1 + door.x2) / 2;
       expect(collidesWithFurniture(midX, midWallY)).toBe(false);
     }
-    // Solid wall between the doors (center x = 720) must be blocked
-    expect(collidesWithFurniture(720, midWallY)).toBe(true);
+    // Solid terrace partition wall in center (x = LANDMARKS.djCenterX) must be blocked
+    expect(collidesWithFurniture(LANDMARKS.djCenterX, midWallY)).toBe(true);
     // Above balcony railing must be blocked
-    expect(collidesWithFurniture(720, WALK_BOUNDS.minY - 10)).toBe(true);
+    expect(collidesWithFurniture(LANDMARKS.djCenterX, WALK_BOUNDS.minY - 10)).toBe(true);
+
+    // Every interior wall center must be solid
+    for (const w of INTERIOR_WALLS) {
+      expect(collidesWithFurniture(w.x + w.w / 2, w.y + w.h / 2)).toBe(true);
+    }
+
+    // All 6 interior doorways connecting the 5 indoor rooms must be freely walkable
+    const interiorDoorways: [number, number][] = [
+      [476, 500],  // Main Hall <-> Study Room
+      [476, 820],  // Main Hall <-> Karaoke & VIP
+      [245, 644],  // Study Room <-> Karaoke & VIP
+      [1444, 466], // Main Hall <-> Çay & Sohbet Lounge
+      [1444, 846], // Main Hall <-> Oyun & Arcade Odası
+      [1671, 644], // Çay & Sohbet Lounge <-> Oyun & Arcade Odası
+    ];
+    for (const [dx, dy] of interiorDoorways) {
+      expect(collidesWithFurniture(dx, dy)).toBe(false);
+    }
   });
 
   test('dance floor bounds and spawn points are valid and walkable', () => {
@@ -75,7 +94,7 @@ describe('roomMap collision, seats, and interactive props', () => {
         expect(found?.prop.id).toBe(f.id);
       }
     }
-    expect(totalSeats).toBe(29);
+    expect(totalSeats).toBe(36);
   });
 
   test('3-seater sofa seats up to 3 players and rejects a 4th', () => {
@@ -93,22 +112,35 @@ describe('roomMap collision, seats, and interactive props', () => {
     expect(fourth).toBeNull();
   });
 
-  test('bar, pizza, leblebi, glowstick, and bird-snail props trigger on proximity', () => {
+  test('all room props trigger cleanly on proximity', () => {
     const bar = findFurnitureById('bar-counter')!;
     expect(bar.action?.kind).toBe('grab_item');
     expect(bar.action?.items).toEqual(['cocktail', 'soda', 'seytan_gulduren']);
-    // Seated on barstool-2 (1247, 339) skips the current seat and targets the bar counter
-    expect(findNearbyInteractiveProp(1247, 339)?.id).toBe('bar-counter');
+    // Seated on barstool-2 skips the current seat and targets the bar counter
+    const stool2Seat = findFurnitureById('stool-2')!.seats![0];
+    expect(findNearbyInteractiveProp(stool2Seat.x, stool2Seat.y)?.id).toBe('bar-counter');
 
-    const pizza = findFurnitureById('snack-table')!;
-    expect(findNearbyInteractiveProp(pizza.x + 40, pizza.y - 10)?.id).toBe('snack-table');
-
-    const leblebi = findFurnitureById('leblebi-stand')!;
-    expect(findNearbyInteractiveProp(leblebi.x + 30, leblebi.y + leblebi.h + 10)?.id).toBe('leblebi-stand');
-
-    const snail = findFurnitureById('bird-snail')!;
-    expect(snail.action?.kind).toBe('enlighten_snail');
-    expect(findNearbyInteractiveProp(snail.x - 10, snail.y + 10)?.id).toBe('bird-snail');
+    const checks: [string, number, number][] = [
+      ['snack-table', 650, 768],
+      ['leblebi-stand', 768, 838],
+      ['bird-snail', 1814, 174],
+      ['terrace-firepit', 132, 192],
+      ['terrace-photo-arch', 1702, 186],
+      ['study-chalkboard', 166, 304],
+      ['study-coffee', 342, 308],
+      ['karaoke-mic', 110, 756],
+      ['disco-switch', 710, 312],
+      ['confetti-cannon', 1298, 312],
+      ['gacha-machine', 546, 840],
+      ['chill-samovar', 1826, 316],
+      ['tavla-table', 1660, 444],
+      ['dartboard', 1804, 720],
+      ['pool-table', 1566, 876],
+      ['foosball-table', 1758, 872],
+    ];
+    for (const [id, x, y] of checks) {
+      expect(findNearbyInteractiveProp(x, y)?.id).toBe(id);
+    }
   });
 
   test('stepPlayerMovement normalizes diagonal speed and slides against walls', () => {

@@ -1196,10 +1196,10 @@ export function findNearbyInteractiveProp(x: number, y: number): FurnitureItem |
 
 export function pickSpawnPoint(): { x: number; y: number } {
   for (let attempt = 0; attempt < 60; attempt++) {
-    const x = 840 + Math.random() * 240;
-    const y = 890 + Math.random() * 110;
+    const x = Math.round(840 + Math.random() * 240);
+    const y = Math.round(890 + Math.random() * 110);
     if (!collidesWithFurniture(x, y)) {
-      return { x: Math.round(x), y: Math.round(y) };
+      return { x, y };
     }
   }
   return { x: 960, y: 940 };
