@@ -1,0 +1,27 @@
+{
+  "name": "partyplayground",
+  "version": "2.0.0",
+  "description": "Prefinal Partisi — Stardew-inspired pixel-art 2D multiplayer room (Bun + PixiJS v8 + Vite)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "assets": "bun run scripts/generate-sprites.ts",
+    "dev:server": "bun --watch run src/server/index.ts",
+    "dev:client": "vite",
+    "build": "bun run assets && vite build",
+    "typecheck": "tsc --noEmit",
+    "start": "bun run src/server/index.ts"
+  },
+  "dependencies": {
+    "pixi.js": "^8.9.2",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.15",
+    "@types/pngjs": "^6.0.5",
+    "@types/qrcode": "^1.5.5",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

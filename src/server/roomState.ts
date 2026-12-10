@@ -1,0 +1,485 @@
+import crypto from 'node:crypto';
+import type { Server, ServerWebSocket } from 'bun';
+import {
+  BEAT_DROP_COOLDOWN_MS,
+  DISCONNECT_GRACE_MS,
+  EMOTE_COOLDOWN_MS,
+  EMOTE_IDS,
+  HELD_ITEMS,
+  HOLD_COOLDOWN_MS,
+  INTERACT_COOLDOWN_MS,
+  INTERACT_KINDS,
+  INTERACT_RANGE,
+  MAX_EMOTES_PER_TICK,
+  MAX_INTERACTS_PER_TICK,
+  MAX_PLAYERS,
+  SIM_HZ,
+  STYLE_COOLDOWN_MS,
+  sanitizeStyle,
+  type CharacterStyle,
+  type EmoteId,
+  type PlayerPublic,
+} from '../shared/constants';
+import { findFurnitureById, pickBestSeat, pickSpawnPoint, stepPlayerMovement } from '../shared/roomMap';
+import {
+  encodeBinaryTick,
+  type EmoteEvent,
+  type InteractEvent,
+  type MovedEntry,
+} from '../shared/protocol';
+import { isCaptchaValid, sanitizeName } from './auth';
+
+export const ROOM_TOPIC = 'room';
+
+export interface WsData {
+  role: 'screen' | 'player' | null;
+  playerId: number | null;
+  screenAuthed: boolean;
+}
+
+interface PlayerInternal {
+  id: number;
+  token: string;
+  ws: ServerWebSocket<WsData> | null;
+  name: string;
+  x: number;
+  y: number;
+  dir: number;
+  dx: number;
+  dy: number;
+  moving: boolean;
+  heldItem: number;
+  seatedPropId: string | null;
+  seatedSlot: number;
+  dirty: boolean;
+  style: CharacterStyle;
+  lastEmoteAt: number;
+  lastInteractAt: number;
+  lastStyleAt: number;
+  lastHoldAt: number;
+  graceTimer: ReturnType<typeof setTimeout> | null;
+}
+
+const validEmotes = new Set<string>(EMOTE_IDS);
+
+export class RoomState {
+  private nextId = 1;
+  private lastBeatDropAt = 0;
+  private players = new Map<number, PlayerInternal>();
+  private tokens = new Map<string, number>(); // token -> playerId
+
+  // Batched ("bounced") event buffers flushed every broadcast tick
+  private pendingEmotes = new Map<number, EmoteId>();
+  private pendingInteractions = new Map<string, InteractEvent>();
+  private pendingJoins: PlayerPublic[] = [];
+  private pendingLeaves: number[] = [];
+  private pendingMeta: PlayerPublic[] = [];
+
+  private toPublic(p: PlayerInternal): PlayerPublic {
+    return {
+      id: p.id,
+      name: p.name,
+      x: Math.round(p.x * 10) / 10,
+      y: Math.round(p.y * 10) / 10,
+      dir: p.dir,
+      moving: p.moving,
+      heldItem: p.heldItem,
+      style: p.style,
+    };
+  }
+
+  getSnapshot(): PlayerPublic[] {
+    const out: PlayerPublic[] = [];
+    for (const p of this.players.values()) {
+      out.push(this.toPublic(p));
+    }
+    return out;
+  }
+
+  private removePlayer(id: number) {
+    const p = this.players.get(id);
+    if (!p) return;
+    if (p.graceTimer) clearTimeout(p.graceTimer);
+    this.players.delete(id);
+    this.tokens.delete(p.token);
+    this.pendingLeaves.push(id);
+  }
+
+  handleScreenJoin(ws: ServerWebSocket<WsData>) {
+    if (!ws.data.screenAuthed) {
+      ws.send(JSON.stringify({ t: 'auth_error', error: 'Unauthorized' }));
+      ws.close(4001, 'Unauthorized');
+      return;
+    }
+    ws.data.role = 'screen';
+    ws.subscribe(ROOM_TOPIC);
+    ws.send(JSON.stringify({ t: 'snapshot', players: this.getSnapshot() }));
+  }
+
+  handleKick(id: number) {
+    const target = this.players.get(id);
+    if (!target) return;
+    const targetWs = target.ws;
+    this.removePlayer(id);
+    if (targetWs && targetWs.readyState === 1) {
+      targetWs.unsubscribe(ROOM_TOPIC);
+      targetWs.send(JSON.stringify({ t: 'kicked', reason: 'Ekran yöneticisi tarafından çıkarıldın.' }));
+      targetWs.close(4002, 'Kicked');
+    }
+  }
+
+  handlePlayerJoin(
+    ws: ServerWebSocket<WsData>,
+    msg: { name?: unknown; captcha?: unknown; token?: unknown; style?: Partial<CharacterStyle> }
+  ) {
+    const existingId = typeof msg.token === 'string' ? this.tokens.get(msg.token) : undefined;
+    const hasValidToken = existingId !== undefined && this.players.has(existingId);
+
+    if (!hasValidToken && !isCaptchaValid(msg.captcha)) {
+      ws.send(
+        JSON.stringify({
+          t: 'join_error',
+          field: 'captcha',
+          error: 'Olmadı! Hocanın notlarını hatırla: "İyi bir ..."',
+        })
+      );
+      return;
+    }
+
+    const name = sanitizeName(msg.name);
+    if (!name) {
+      ws.send(JSON.stringify({ t: 'join_error', field: 'name', error: 'Önce adını yazmalısın!' }));
+      return;
+    }
+
+    // Seamless reconnect with existing player
+    if (hasValidToken && existingId !== undefined) {
+      const p = this.players.get(existingId)!;
+      if (p.graceTimer) {
+        clearTimeout(p.graceTimer);
+        p.graceTimer = null;
+      }
+      if (p.ws && p.ws !== ws && p.ws.readyState === 1) {
+        p.ws.unsubscribe(ROOM_TOPIC);
+        p.ws.close(4003, 'Replaced');
+      }
+      p.ws = ws;
+      p.name = name;
+      p.style = sanitizeStyle(msg.style, p.id);
+      p.dx = 0;
+      p.dy = 0;
+      p.moving = false;
+      p.dirty = true;
+
+      ws.data.role = 'player';
+      ws.data.playerId = p.id;
+      ws.subscribe(ROOM_TOPIC);
+      this.pendingMeta.push(this.toPublic(p));
+
+      ws.send(
+        JSON.stringify({
+          t: 'welcome',
+          id: p.id,
+          token: p.token,
+          players: this.getSnapshot(),
+        })
+      );
+      return;
+    }
+
+    if (this.players.size >= MAX_PLAYERS) {
+      ws.send(
+        JSON.stringify({
+          t: 'join_error',
+          field: 'general',
+          error: 'Oda şu an çok dolu, birazdan tekrar dene!',
+        })
+      );
+      return;
+    }
+
+    const id = this.nextId++;
+    const spawn = pickSpawnPoint();
+    const token = crypto.randomBytes(18).toString('base64url');
+    const player: PlayerInternal = {
+      id,
+      token,
+      ws,
+      name,
+      x: spawn.x,
+      y: spawn.y,
+      dir: 0,
+      dx: 0,
+      dy: 0,
+      moving: false,
+      heldItem: 0,
+      seatedPropId: null,
+      seatedSlot: -1,
+      dirty: true,
+      style: sanitizeStyle(msg.style, id),
+      lastEmoteAt: 0,
+      lastInteractAt: 0,
+      lastStyleAt: 0,
+      lastHoldAt: 0,
+      graceTimer: null,
+    };
+
+    this.players.set(id, player);
+    this.tokens.set(token, id);
+    ws.data.role = 'player';
+    ws.data.playerId = id;
+    ws.subscribe(ROOM_TOPIC);
+
+    this.pendingJoins.push(this.toPublic(player));
+
+    ws.send(
+      JSON.stringify({
+        t: 'welcome',
+        id,
+        token,
+        players: this.getSnapshot(),
+      })
+    );
+  }
+
+  handleInput(playerId: number, dxRaw: unknown, dyRaw: unknown) {
+    const p = this.players.get(playerId);
+    if (!p) return;
+    const dx = Math.max(-1, Math.min(1, Math.round(Number(dxRaw) || 0)));
+    const dy = Math.max(-1, Math.min(1, Math.round(Number(dyRaw) || 0)));
+    if ((dx !== 0 || dy !== 0) && p.seatedPropId) {
+      const seatProp = findFurnitureById(p.seatedPropId);
+      const seat = seatProp?.seats?.[p.seatedSlot] ?? seatProp?.seats?.[0];
+      p.seatedPropId = null;
+      p.seatedSlot = -1;
+      if (seat) {
+        p.x = seat.standX;
+        p.y = seat.standY;
+        p.dirty = true;
+      }
+    }
+    p.dx = dx;
+    p.dy = dy;
+    if (dx !== 0 || dy !== 0) {
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        p.dir = dx < 0 ? 2 : 3;
+      } else {
+        p.dir = dy < 0 ? 1 : 0;
+      }
+    }
+  }
+
+  handleSit(playerId: number, propIdRaw: unknown) {
+    const p = this.players.get(playerId);
+    if (!p || typeof propIdRaw !== 'string') return;
+    const prop = findFurnitureById(propIdRaw);
+    if (!prop?.seats || prop.seats.length === 0) return;
+    const cx = Math.max(prop.x, Math.min(p.x, prop.x + prop.w));
+    const cy = Math.max(prop.colY, Math.min(p.y, prop.colY + prop.colH));
+    if (Math.hypot(p.x - cx, p.y - cy) > 105) return;
+
+    const others: { x: number; y: number }[] = [];
+    for (const other of this.players.values()) {
+      if (other.id !== p.id) others.push({ x: other.x, y: other.y });
+    }
+    const chosen = pickBestSeat(prop, p.x, p.y, others);
+    if (!chosen) return;
+
+    p.x = chosen.seat.x;
+    p.y = chosen.seat.y;
+    p.dir = chosen.seat.dir;
+    p.dx = 0;
+    p.dy = 0;
+    p.moving = false;
+    p.seatedPropId = prop.id;
+    p.seatedSlot = chosen.seatIndex;
+    p.dirty = true;
+  }
+
+  handleEmote(playerId: number, emoteRaw: unknown) {
+    const p = this.players.get(playerId);
+    if (!p || typeof emoteRaw !== 'string' || !validEmotes.has(emoteRaw)) return;
+    const now = Date.now();
+    if (now - p.lastEmoteAt < EMOTE_COOLDOWN_MS) return;
+    p.lastEmoteAt = now;
+    if (this.pendingEmotes.size < MAX_EMOTES_PER_TICK || this.pendingEmotes.has(p.id)) {
+      this.pendingEmotes.set(p.id, emoteRaw as EmoteId);
+    }
+  }
+
+  handleInteract(playerId: number, targetIdRaw: unknown) {
+    const p = this.players.get(playerId);
+    if (!p) return;
+    const now = Date.now();
+    if (now - p.lastInteractAt < INTERACT_COOLDOWN_MS) return;
+
+    const maxDistSq = (INTERACT_RANGE + 14) ** 2;
+    let target: PlayerInternal | null = null;
+
+    if (typeof targetIdRaw === 'number' && targetIdRaw !== p.id) {
+      const cand = this.players.get(targetIdRaw);
+      if (cand && (cand.x - p.x) ** 2 + (cand.y - p.y) ** 2 <= maxDistSq) {
+        target = cand;
+      }
+    }
+
+    if (!target) {
+      let bestSq = maxDistSq;
+      for (const other of this.players.values()) {
+        if (other.id === p.id) continue;
+        const dSq = (other.x - p.x) ** 2 + (other.y - p.y) ** 2;
+        if (dSq <= bestSq) {
+          bestSq = dSq;
+          target = other;
+        }
+      }
+    }
+
+    if (!target) return;
+
+    p.lastInteractAt = now;
+    const pairKey = p.id < target.id ? `${p.id}:${target.id}` : `${target.id}:${p.id}`;
+    if (this.pendingInteractions.size < MAX_INTERACTS_PER_TICK && !this.pendingInteractions.has(pairKey)) {
+      const kind = INTERACT_KINDS[(p.id + target.id + Math.floor(now / 1000)) % INTERACT_KINDS.length];
+      this.pendingInteractions.set(pairKey, { fromId: p.id, toId: target.id, kind });
+    }
+  }
+
+  handleStyleUpdate(playerId: number, styleRaw: Partial<CharacterStyle> | undefined) {
+    const p = this.players.get(playerId);
+    if (!p) return;
+    const now = Date.now();
+    if (now - p.lastStyleAt < STYLE_COOLDOWN_MS) return;
+    p.lastStyleAt = now;
+    p.style = sanitizeStyle(styleRaw, p.id);
+    this.pendingMeta.push(this.toPublic(p));
+  }
+
+  handleHoldItem(playerId: number, itemRaw: unknown) {
+    const p = this.players.get(playerId);
+    if (!p) return;
+    const now = Date.now();
+    if (now - p.lastHoldAt < HOLD_COOLDOWN_MS) return;
+    const idx = Math.max(0, Math.min(HELD_ITEMS.length - 1, Math.round(Number(itemRaw) || 0)));
+    if (p.heldItem === idx) return;
+    p.lastHoldAt = now;
+    p.heldItem = idx;
+    p.dirty = true;
+  }
+
+  handleBeatDrop(playerId: number, server: Server<WsData>) {
+    const p = this.players.get(playerId);
+    if (!p) return;
+    // Must be near the DJ stage (center x~720, y~284 in 1440x832 room)
+    const dist = Math.hypot(p.x - 720, p.y - 284);
+    if (dist > 200) return;
+
+    const now = Date.now();
+    const elapsed = now - this.lastBeatDropAt;
+    if (elapsed < BEAT_DROP_COOLDOWN_MS) {
+      if (p.ws && p.ws.readyState === 1) {
+        p.ws.send(JSON.stringify({ t: 'beat_cd', remainMs: BEAT_DROP_COOLDOWN_MS - elapsed }));
+      }
+      return;
+    }
+
+    this.lastBeatDropAt = now;
+    server.publish(ROOM_TOPIC, JSON.stringify({ t: 'beat', by: p.name }));
+  }
+
+  handleClose(ws: ServerWebSocket<WsData>) {
+    ws.unsubscribe(ROOM_TOPIC);
+    if (ws.data.role !== 'player' || ws.data.playerId == null) return;
+    const p = this.players.get(ws.data.playerId);
+    if (!p || p.ws !== ws) return;
+
+    p.dx = 0;
+    p.dy = 0;
+    p.moving = false;
+    p.dirty = true;
+    p.ws = null;
+    p.graceTimer = setTimeout(() => {
+      const cur = this.players.get(p.id);
+      if (cur && !cur.ws) {
+        this.removePlayer(p.id);
+      }
+    }, DISCONNECT_GRACE_MS);
+  }
+
+  // 20 Hz simulation tick
+  stepSimulation() {
+    const dt = 1 / SIM_HZ;
+    for (const p of this.players.values()) {
+      if (p.dx === 0 && p.dy === 0) {
+        if (p.moving) {
+          p.moving = false;
+          p.dirty = true;
+        }
+        continue;
+      }
+      const res = stepPlayerMovement(p.x, p.y, p.dx, p.dy, dt);
+      p.x = res.x;
+      p.y = res.y;
+      if (res.moved || p.moving !== res.moved) {
+        p.moving = res.moved;
+        p.dirty = true;
+      }
+    }
+  }
+
+  // 15 Hz native Bun Pub/Sub broadcast (rare JSON structural events + ultra-compact Binary ticks)
+  flushBroadcast(server: Server<WsData>) {
+    if (this.pendingJoins.length > 0 || this.pendingLeaves.length > 0 || this.pendingMeta.length > 0) {
+      const evPacket: { t: 'ev'; j?: PlayerPublic[]; l?: number[]; m?: PlayerPublic[] } = { t: 'ev' };
+      if (this.pendingJoins.length > 0) {
+        evPacket.j = this.pendingJoins;
+        this.pendingJoins = [];
+      }
+      if (this.pendingLeaves.length > 0) {
+        evPacket.l = this.pendingLeaves;
+        this.pendingLeaves = [];
+      }
+      if (this.pendingMeta.length > 0) {
+        evPacket.m = this.pendingMeta;
+        this.pendingMeta = [];
+      }
+      server.publish(ROOM_TOPIC, JSON.stringify(evPacket));
+    }
+
+    const moved: MovedEntry[] = [];
+    for (const p of this.players.values()) {
+      if (p.dirty) {
+        moved.push({
+          id: p.id,
+          x: p.x,
+          y: p.y,
+          dir: p.dir,
+          moving: p.moving,
+          heldItem: p.heldItem,
+        });
+        p.dirty = false;
+      }
+    }
+
+    const emotes: EmoteEvent[] = [];
+    if (this.pendingEmotes.size > 0) {
+      for (const [playerId, emote] of this.pendingEmotes.entries()) {
+        emotes.push({ playerId, emote });
+      }
+      this.pendingEmotes.clear();
+    }
+
+    const interacts: InteractEvent[] = [];
+    if (this.pendingInteractions.size > 0) {
+      for (const ix of this.pendingInteractions.values()) {
+        interacts.push(ix);
+      }
+      this.pendingInteractions.clear();
+    }
+
+    if (moved.length > 0 || emotes.length > 0 || interacts.length > 0) {
+      const binaryBuf = encodeBinaryTick(moved, emotes, interacts);
+      server.publish(ROOM_TOPIC, binaryBuf);
+    }
+  }
+}

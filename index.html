@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Prefinal Partisi</title>
+  </head>
+  <body>
+    <canvas id="roomCanvas"></canvas>
+
+    <div id="joinOverlay" class="overlay">
+      <form id="joinForm" class="card card-join" autocomplete="off">
+        <h1 class="card-title">PREFİNAL PARTİSİ</h1>
+        <p class="card-sub">Karakterini seç, odaya gir, büyük ekranda kendini bul!</p>
+
+        <div class="avatar-picker">
+          <div class="avatar-preview-wrap">
+            <canvas id="avatarPreview" width="80" height="110"></canvas>
+            <button type="button" class="mini-btn rand-inline" id="btnRandomize">🎲 Rastgele</button>
+          </div>
+          <div class="picker-controls">
+            <div class="body-toggle">
+              <button type="button" id="btnBodyFeminine" class="seg-btn">Kadın</button>
+              <button type="button" id="btnBodyClassic" class="seg-btn">Erkek</button>
+            </div>
+            <div class="picker-label">Kıyafet Rengi</div>
+            <div id="outfitSwatches" class="swatch-row"></div>
+            <div class="picker-label">Saç &amp; Ten Rengi</div>
+            <div class="dual-swatch-row">
+              <div id="hairSwatches" class="swatch-row compact"></div>
+              <div id="skinSwatches" class="swatch-row compact"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chip-section">
+          <div class="picker-label">Kıyafet</div>
+          <div id="outfitChips" class="chip-grid"></div>
+        </div>
+
+        <div class="chip-section">
+          <div class="picker-label">Saç / Aksesuar</div>
+          <div id="hairChips" class="chip-grid"></div>
+        </div>
+
+        <div class="field-row">
+          <div class="field" style="flex:1;">
+            <label for="nameInput">Adın / Nick</label>
+            <input id="nameInput" class="input-box" type="text" maxlength="16" placeholder="Örn: Arda" required />
+          </div>
+
+          <div class="field" id="captchaField" style="flex:1;">
+            <label for="captchaInput">Güvenlik Sorusu</label>
+            <div class="captcha-inline">
+              <span class="captcha-prefix">İyi bir</span>
+              <input id="captchaInput" type="text" maxlength="20" placeholder="..." autocomplete="off" autocapitalize="characters" />
+            </div>
+          </div>
+        </div>
+
+        <div id="joinError" class="error-msg"></div>
+        <button type="submit" class="primary-btn" id="joinBtn">PARTİYE KATIL</button>
+      </form>
+    </div>
+
+    <div id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="pill">
+          <span id="connDot" class="dot-live"></span>
+          <span id="playerCount">0 kişi</span>
+        </div>
+        <div class="hud-top-right">
+          <button type="button" id="muteBtn" class="hud-icon-btn" title="Ses">🔊</button>
+          <button type="button" id="openStyleBtn" class="hud-icon-btn">🎨 Stil</button>
+        </div>
+      </div>
+
+      <div id="stylePopover" class="style-popover hidden">
+        <div class="style-popover-head">
+          <span>Stilini Değiştir</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" id="liveRandomize" class="mini-btn" style="padding:3px 7px;">🎲</button>
+            <button type="button" id="closeStyleBtn" class="mini-btn" style="padding:3px 8px;">✕</button>
+          </div>
+        </div>
+
+        <div class="live-preview-row">
+          <canvas id="livePreview" width="56" height="77"></canvas>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">
+            <div class="body-toggle">
+              <button type="button" id="liveBodyFeminine" class="seg-btn">Kadın</button>
+              <button type="button" id="liveBodyClassic" class="seg-btn">Erkek</button>
+            </div>
+            <div id="liveSwatches" class="swatch-row compact"></div>
+            <div id="liveHairSwatches" class="swatch-row compact"></div>
+            <div id="liveSkinSwatches" class="swatch-row compact"></div>
+          </div>
+        </div>
+
+        <div class="picker-label">Kıyafet</div>
+        <div id="liveOutfitChips" class="chip-grid" style="margin-bottom:8px;"></div>
+
+        <div class="picker-label">Saç / Aksesuar</div>
+        <div id="liveHairChips" class="chip-grid"></div>
+      </div>
+
+      <div id="localToast" class="local-toast hidden"></div>
+
+      <div id="enlightenPopup" class="enlighten-popup hidden" role="status" aria-live="polite">
+        <div class="enlighten-card">
+          <div class="enlighten-icons">🐦 ✨ 🐌</div>
+          <div class="enlighten-title">Parazitlerinden arın</div>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div id="dpad" class="joystick" aria-label="Hareket Kumandası">
+          <div class="joy-ring"></div>
+          <span class="joy-arrow joy-up" data-dir="up">▲</span>
+          <span class="joy-arrow joy-down" data-dir="down">▼</span>
+          <span class="joy-arrow joy-left" data-dir="left">◀</span>
+          <span class="joy-arrow joy-right" data-dir="right">▶</span>
+          <div id="dpadNub" class="joy-knob"></div>
+        </div>
+
+        <div class="action-cluster">
+          <button type="button" id="consumeBtn" class="action-pill consume-btn hidden"></button>
+          <button type="button" id="propBtn" class="action-pill prop-btn hidden"></button>
+          <button type="button" id="interactBtn" class="interact-btn" disabled>Yakınlaş &amp; Selamla</button>
+          <div id="emoteBar" class="emote-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/client/player/main.ts"></script>
+  </body>
+</html>

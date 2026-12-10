@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prefinal Partisi — Büyük Ekran</title>
+  </head>
+  <body>
+    <canvas id="roomCanvas"></canvas>
+
+    <div id="authOverlay" class="overlay">
+      <form id="authForm" class="card" autocomplete="off">
+        <h1 class="card-title">BÜYÜK EKRAN</h1>
+        <p class="card-sub">Prefinal Partisi canlı oda görünümü için şifreyi gir.</p>
+
+        <div class="field">
+          <label for="screenPassword">Ekran Şifresi</label>
+          <input id="screenPassword" class="input-box" type="password" placeholder="••••••••" required autofocus />
+        </div>
+
+        <div id="authError" class="error-msg"></div>
+        <button type="submit" class="primary-btn">ODAYI AÇ</button>
+      </form>
+    </div>
+
+    <div id="screenHud" class="screen-hud hidden">
+      <div class="screen-badge">
+        <span id="screenDot" class="dot-live"></span>
+        <span class="screen-badge-title">PREFİNAL PARTİSİ</span>
+        <span id="screenCount" class="screen-badge-count">0 kişi içeride</span>
+      </div>
+
+      <div id="screenToast" class="local-toast screen-toast hidden"></div>
+
+      <div class="screen-controls">
+        <button type="button" class="hud-icon-btn" id="btnScreenMute" title="Ses Aç/Kapat (S)">🔊</button>
+        <button type="button" class="hud-icon-btn" id="btnToggleQr" title="QR Kod (Q)">QR</button>
+        <button type="button" class="hud-icon-btn" id="btnModDrawer" title="Oyuncuları Yönet (M)">Yönet</button>
+        <button type="button" class="hud-icon-btn" id="btnFullscreen" title="Tam Ekran (F)">Tam Ekran</button>
+      </div>
+
+      <div id="qrCard" class="qr-card" title="Büyütmek için tıkla">
+        <div id="qrBox" class="qr-box"></div>
+        <div id="qrUrlLabel" class="qr-label"></div>
+        <div class="qr-sub">Okut &amp; Katıl!</div>
+      </div>
+
+      <div id="modDrawer" class="mod-drawer hidden">
+        <div class="style-popover-head">
+          <span>İçerideki Oyuncular</span>
+          <button type="button" id="closeModBtn" class="mini-btn" style="padding:3px 8px;">✕</button>
+        </div>
+        <div id="modList"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/client/screen/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,191 @@
+import path from 'node:path';
+import { BROADCAST_HZ, SIM_HZ } from '../shared/constants';
+import type { ClientMessage } from '../shared/protocol';
+import {
+  COOKIE_NAME,
+  checkLoginRateLimit,
+  isScreenAuthed,
+  signScreenCookie,
+  verifyScreenPassword,
+} from './auth';
+import { DIST_DIR, MIME_TYPES, PORT, PUBLIC_DIR, PUBLIC_URL } from './config';
+import { getQrSvg } from './qr';
+import { RoomState, type WsData } from './roomState';
+
+const room = new RoomState();
+const decoder = new TextDecoder();
+
+async function serveStatic(pathname: string): Promise<Response> {
+  let rel = pathname;
+  if (rel === '/' || rel === '') rel = '/index.html';
+  else if (rel === '/screen' || rel === '/screen/') rel = '/screen.html';
+
+  // Prefer Vite production bundle in dist/, fall back to public/ (for assets in dev)
+  for (const baseDir of [DIST_DIR, PUBLIC_DIR]) {
+    const safePath = path.normalize(path.join(baseDir, rel));
+    if (!safePath.startsWith(baseDir)) continue;
+    const file = Bun.file(safePath);
+    if (await file.exists()) {
+      const ext = path.extname(safePath);
+      const isHashedBundle = rel.startsWith('/assets/') && /-[A-Za-z0-9_-]{6,}\.[a-z0-9]+$/i.test(rel);
+      const cacheControl = isHashedBundle
+        ? 'public, max-age=31536000, immutable'
+        : 'no-store';
+      return new Response(file, {
+        headers: {
+          'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+          'Cache-Control': cacheControl,
+        },
+      });
+    }
+  }
+
+  return new Response('Not found — run `bun run build` first if in production.', { status: 404 });
+}
+
+const server = Bun.serve<WsData>({
+  hostname: '127.0.0.1',
+  port: PORT,
+
+  async fetch(req, srv) {
+    const { pathname } = new URL(req.url);
+
+    if (pathname === '/ws') {
+      const upgraded = srv.upgrade(req, {
+        data: {
+          role: null,
+          playerId: null,
+          screenAuthed: isScreenAuthed(req),
+        },
+      });
+      if (upgraded) return undefined;
+      return new Response('WebSocket upgrade failed', { status: 400 });
+    }
+
+    if (pathname === '/api/screen-status' && req.method === 'GET') {
+      return Response.json(
+        { authed: isScreenAuthed(req), publicUrl: PUBLIC_URL },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    if (pathname === '/api/screen-login' && req.method === 'POST') {
+      const ip = req.headers.get('cf-connecting-ip') || srv.requestIP(req)?.address || 'unknown';
+      if (!checkLoginRateLimit(ip)) {
+        return Response.json(
+          { ok: false, error: 'Çok fazla deneme. Bir dakika bekle.' },
+          { status: 429 }
+        );
+      }
+      let body: { password?: unknown } = {};
+      try {
+        body = (await req.json()) as { password?: unknown };
+      } catch {
+        return Response.json({ ok: false, error: 'Geçersiz istek.' }, { status: 400 });
+      }
+      if (verifyScreenPassword(body.password)) {
+        const cookieVal = signScreenCookie();
+        return Response.json(
+          { ok: true },
+          {
+            headers: {
+              'Set-Cookie': `${COOKIE_NAME}=${encodeURIComponent(cookieVal)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=43200`,
+            },
+          }
+        );
+      }
+      return Response.json({ ok: false, error: 'Şifre yanlış!' }, { status: 401 });
+    }
+
+    if (pathname === '/api/screen-logout' && req.method === 'POST') {
+      return Response.json(
+        { ok: true },
+        {
+          headers: {
+            'Set-Cookie': `${COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`,
+          },
+        }
+      );
+    }
+
+    if (pathname === '/api/qr' && req.method === 'GET') {
+      try {
+        const svg = await getQrSvg();
+        return new Response(svg, {
+          headers: {
+            'Content-Type': 'image/svg+xml',
+            'Cache-Control': 'public, max-age=3600',
+          },
+        });
+      } catch {
+        return new Response('QR error', { status: 500 });
+      }
+    }
+
+    return serveStatic(pathname);
+  },
+
+  websocket: {
+    maxPayloadLength: 2048,
+    idleTimeout: 60,
+    sendPings: true,
+
+    message(ws, raw) {
+      let msg: ClientMessage;
+      try {
+        const text = typeof raw === 'string' ? raw : decoder.decode(raw);
+        msg = JSON.parse(text) as ClientMessage;
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg.t !== 'string') return;
+
+      if (msg.t === 'screen_hello') {
+        room.handleScreenJoin(ws);
+        return;
+      }
+
+      if (ws.data.role === 'screen') {
+        if (msg.t === 'kick' && typeof msg.id === 'number') {
+          room.handleKick(msg.id);
+        }
+        return;
+      }
+
+      if (msg.t === 'join' && !ws.data.role) {
+        room.handlePlayerJoin(ws, msg);
+        return;
+      }
+
+      if (ws.data.role !== 'player' || ws.data.playerId == null) return;
+      const pid = ws.data.playerId;
+
+      if (msg.t === 'in') {
+        room.handleInput(pid, msg.dx, msg.dy);
+      } else if (msg.t === 'em') {
+        room.handleEmote(pid, msg.e);
+      } else if (msg.t === 'ix') {
+        room.handleInteract(pid, msg.targetId);
+      } else if (msg.t === 'hold') {
+        room.handleHoldItem(pid, msg.item);
+      } else if (msg.t === 'sit') {
+        room.handleSit(pid, msg.propId);
+      } else if (msg.t === 'beat') {
+        room.handleBeatDrop(pid, server);
+      } else if (msg.t === 'style') {
+        room.handleStyleUpdate(pid, msg.style);
+      }
+    },
+
+    close(ws) {
+      room.handleClose(ws);
+    },
+  },
+});
+
+setInterval(() => room.stepSimulation(), Math.round(1000 / SIM_HZ));
+setInterval(() => room.flushBroadcast(server), Math.round(1000 / BROADCAST_HZ));
+
+console.log(`Prefinal Partisi (Bun + Binary Pub/Sub) listening on http://${server.hostname}:${server.port}`);
+console.log(`  Players: ${PUBLIC_URL}`);
+console.log(`  Screen:  ${PUBLIC_URL}/screen`);
