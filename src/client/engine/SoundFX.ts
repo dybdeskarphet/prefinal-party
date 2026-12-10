@@ -197,6 +197,14 @@ class SoundFX {
     setTimeout(() => this.zzfx(0.18, 987.77, 0.004, 0.06, 0.24, 'triangle', 0.8), 175);
   }
 
+  playSeytanTrip() {
+    // Wild psychedelic rising rave arpeggio when drinking Şeytan Güldüren!
+    const notes = [330, 440, 554.37, 659.25, 880, 1108.73];
+    notes.forEach((f, idx) => {
+      setTimeout(() => this.zzfx(0.17, f, 0.004, 0.06, 0.16, idx % 2 === 0 ? 'triangle' : 'sine', 1.4), idx * 70);
+    });
+  }
+
   playEnlightenment() {
     // Serene ascending radiant major-9th harmonic chime
     this.zzfx(0.15, 523.25, 0.02, 0.15, 0.45, 'sine', 0.08);

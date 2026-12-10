@@ -1188,3 +1188,99 @@ canvas#roomCanvas {
   gap: 6px;
   align-items: center;
 }
+
+/* --- Drink Choice Picker (Bar & Samovar) --- */
+.drink-picker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(16, 10, 32, 0.94);
+  border: 1.5px solid rgba(255, 77, 141, 0.72);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), 0 0 14px rgba(255, 77, 141, 0.25);
+  pointer-events: auto;
+  max-width: min(290px, calc(100vw - 24px));
+}
+
+.drink-picker.hidden {
+  display: none;
+}
+
+.drink-opt-btn {
+  border: 1.5px solid rgba(56, 232, 255, 0.55);
+  background: rgba(38, 22, 68, 0.92);
+  color: #f7f3ff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.drink-opt-btn:hover,
+.drink-opt-btn:active {
+  border-color: var(--gold);
+  background: rgba(255, 77, 141, 0.32);
+  transform: scale(0.96);
+}
+
+/* --- Şeytan Güldüren 5s Local Psychedelic Screen Party FX --- */
+#roomCanvas.seytan-trip {
+  animation: seytanCanvasTrip 0.95s linear infinite;
+}
+
+.seytan-fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+  background:
+    radial-gradient(circle at 25% 30%, rgba(255, 40, 120, 0.42), transparent 55%),
+    radial-gradient(circle at 75% 70%, rgba(56, 232, 255, 0.42), transparent 55%),
+    radial-gradient(circle at 50% 50%, rgba(255, 209, 102, 0.28), transparent 65%);
+  mix-blend-mode: screen;
+  animation: seytanOverlayPulse 0.65s ease-in-out infinite alternate, seytanHueSpin 1.1s linear infinite;
+}
+
+.seytan-fx.hidden {
+  display: none;
+}
+
+@keyframes seytanCanvasTrip {
+  0% {
+    filter: hue-rotate(0deg) saturate(1.85) contrast(1.08);
+    transform: scale(1.0) rotate(0deg);
+  }
+  25% {
+    filter: hue-rotate(90deg) saturate(2.1) contrast(1.12);
+    transform: scale(1.018) rotate(0.6deg);
+  }
+  50% {
+    filter: hue-rotate(180deg) saturate(2.0) contrast(1.1);
+    transform: scale(1.008) rotate(0deg);
+  }
+  75% {
+    filter: hue-rotate(270deg) saturate(2.1) contrast(1.12);
+    transform: scale(1.018) rotate(-0.6deg);
+  }
+  100% {
+    filter: hue-rotate(360deg) saturate(1.85) contrast(1.08);
+    transform: scale(1.0) rotate(0deg);
+  }
+}
+
+@keyframes seytanOverlayPulse {
+  from { opacity: 0.48; }
+  to { opacity: 0.88; }
+}
+
+@keyframes seytanHueSpin {
+  from { filter: hue-rotate(0deg) saturate(1.6); }
+  to { filter: hue-rotate(360deg) saturate(1.6); }
+}

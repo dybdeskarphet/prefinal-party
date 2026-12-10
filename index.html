@@ -7,6 +7,7 @@
   </head>
   <body>
     <canvas id="roomCanvas"></canvas>
+    <div id="seytanFx" class="seytan-fx hidden" aria-hidden="true"></div>
 
     <div id="joinOverlay" class="overlay">
       <form id="joinForm" class="card card-join" autocomplete="off">
@@ -147,6 +148,7 @@
         </div>
 
         <div class="action-cluster">
+          <div id="drinkPicker" class="drink-picker hidden" role="menu" aria-label="İçecek Seç"></div>
           <button type="button" id="consumeBtn" class="action-pill consume-btn hidden"></button>
           <button type="button" id="propBtn" class="action-pill prop-btn hidden"></button>
           <button type="button" id="interactBtn" class="interact-btn" disabled>Yakınlaş &amp; Selamla</button>

@@ -47,6 +47,8 @@ export class PixiWorld {
   private nearbyTargetId: number | null = null;
   private nearbyPropId: string | null = null;
   private lastOptimisticEmote: { e: EmoteId; at: number } | null = null;
+  private seytanTripUntil = 0;
+  private nextSeytanSparkleAt = 0;
   private elapsed = 0;
 
   onCountChange?: (count: number) => void;
@@ -203,6 +205,13 @@ export class PixiWorld {
     const item = getItemByIndex(itemIdx);
     if (!me || !item) return;
     me.hopUntil = Math.max(me.hopUntil, this.elapsed + 0.42);
+    if (item.id === 'seytan_gulduren') {
+      sfx.playSeytanTrip();
+      this.seytanTripUntil = this.elapsed + 5.0;
+      this.nextSeytanSparkleAt = this.elapsed;
+      this.lighting.spawnBurst(me.rx, me.ry - 24, [0xff4d8d, 0x38e8ff, 0xffd166, 0x2ee6a6, 0xb56cff], 28);
+      return;
+    }
     if (item.consumeSfx === 'munch') sfx.playMunch();
     else if (item.consumeSfx === 'sparkle') sfx.playEmote();
     else sfx.playDrink();
@@ -560,6 +569,15 @@ export class PixiWorld {
     }
 
     this.lighting.update(t, dt);
+    if (me && t < this.seytanTripUntil && t >= this.nextSeytanSparkleAt) {
+      this.nextSeytanSparkleAt = t + 0.22;
+      this.lighting.spawnBurst(
+        me.rx + (Math.random() - 0.5) * 40,
+        me.ry - 16 + (Math.random() - 0.5) * 28,
+        [0xff4d8d, 0x38e8ff, 0xffd166, 0x2ee6a6, 0xb56cff],
+        7
+      );
+    }
     this.overlays.update(t, this.actors);
   }
 }

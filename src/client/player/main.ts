@@ -49,7 +49,6 @@ async function bootstrap() {
   let localPlayerId: number | null = null;
   let autoReconnecting = false;
   let activeBuildId: string | null = null;
-  const propCycleCounters = new Map<string, number>();
   let styleSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
   const initialStyle = saved.style ? sanitizeStyle(saved.style) : createRandomStyle();
@@ -176,16 +175,20 @@ async function bootstrap() {
     if (!joined || !prop.action) return;
     const { kind, items } = prop.action;
 
-    // 1. Declarative item pickup
+    // 1. Declarative item pickup (multi-item bars/samovar open a choice menu!)
     if (kind === 'grab_item' && items && items.length > 0) {
-      const cursor = propCycleCounters.get(prop.id) ?? 0;
-      const itemId = items[cursor % items.length];
-      propCycleCounters.set(prop.id, cursor + 1);
-      const item = ITEM_REGISTRY[itemId];
-      world.playLocalPropFX(kind, prop);
-      world.setLocalHeldItemOptimistic(item.index);
-      world.showLocalActionStatus(item.pickupToast);
-      net.sendHoldItem(item.index);
+      const equipItem = (itemId: (typeof items)[number]) => {
+        const item = ITEM_REGISTRY[itemId];
+        world.playLocalPropFX(kind, prop);
+        world.setLocalHeldItemOptimistic(item.index);
+        world.showLocalActionStatus(item.pickupToast);
+        net.sendHoldItem(item.index);
+      };
+      if (items.length > 1) {
+        ui.openDrinkPicker(items, equipItem);
+      } else {
+        equipItem(items[0]);
+      }
       return;
     }
 
@@ -234,6 +237,9 @@ async function bootstrap() {
 
     world.playLocalConsumeFX(item.index);
     world.showLocalActionStatus(item.consumeToast);
+    if (item.id === 'seytan_gulduren') {
+      ui.triggerSeytanTripScreen(5000);
+    }
     world.setLocalHeldItemOptimistic(0);
     net.sendHoldItem(0);
   }

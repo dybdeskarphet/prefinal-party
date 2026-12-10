@@ -2,9 +2,11 @@ import {
   EMOTES,
   EMOTE_COOLDOWN_MS,
   INTERACT_COOLDOWN_MS,
+  ITEM_REGISTRY,
   getItemByIndex,
   type CharacterStyle,
   type EmoteId,
+  type HoldableItemId,
 } from '../../shared/constants';
 import type { BoardNote } from '../../shared/protocol';
 import type { FurnitureItem } from '../../shared/roomMap';
@@ -39,6 +41,9 @@ export class PlayerUI {
   readonly interactBtn = document.getElementById('interactBtn') as HTMLButtonElement;
   readonly propBtn = document.getElementById('propBtn') as HTMLButtonElement;
   readonly consumeBtn = document.getElementById('consumeBtn') as HTMLButtonElement;
+  readonly drinkPicker = document.getElementById('drinkPicker') as HTMLElement;
+  readonly seytanFx = document.getElementById('seytanFx') as HTMLElement;
+  readonly roomCanvas = document.getElementById('roomCanvas') as HTMLCanvasElement;
   readonly localToast = document.getElementById('localToast') as HTMLElement;
   readonly enlightenPopup = document.getElementById('enlightenPopup') as HTMLElement;
   readonly emoteBar = document.getElementById('emoteBar') as HTMLElement;
@@ -60,6 +65,7 @@ export class PlayerUI {
   private lastChatAt = 0;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private enlightenTimer: ReturnType<typeof setTimeout> | null = null;
+  private seytanTimer: ReturnType<typeof setTimeout> | null = null;
   private nearbyTarget: { id: number; name: string } | null = null;
   private nearbyProp: FurnitureItem | null = null;
 
@@ -190,6 +196,8 @@ export class PlayerUI {
       if (!this.joinOverlay.classList.contains('hidden')) return;
       if (e.key === 'Escape' && !this.boardModal.classList.contains('hidden')) {
         this.boardModal.classList.add('hidden');
+      } else if (e.key === 'Escape' && !this.drinkPicker.classList.contains('hidden')) {
+        this.closeDrinkPicker();
       } else if (e.key === 'Escape' && !this.chatBar.classList.contains('hidden')) {
         closeChat();
       } else if (
@@ -275,6 +283,42 @@ export class PlayerUI {
     }
   }
 
+  triggerSeytanTripScreen(durationMs = 5000) {
+    this.seytanFx.classList.remove('hidden');
+    this.roomCanvas.classList.add('seytan-trip');
+    if (this.seytanTimer) clearTimeout(this.seytanTimer);
+    this.seytanTimer = setTimeout(() => {
+      this.seytanFx.classList.add('hidden');
+      this.roomCanvas.classList.remove('seytan-trip');
+      this.seytanTimer = null;
+    }, durationMs);
+  }
+
+  openDrinkPicker(items: readonly HoldableItemId[], onPick: (itemId: HoldableItemId) => void) {
+    if (!this.drinkPicker.classList.contains('hidden')) {
+      this.closeDrinkPicker();
+      return;
+    }
+    this.drinkPicker.innerHTML = '';
+    for (const id of items) {
+      const def = ITEM_REGISTRY[id];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'drink-opt-btn';
+      btn.textContent = `${def.icon} ${def.name}`;
+      btn.addEventListener('click', () => {
+        this.closeDrinkPicker();
+        onPick(id);
+      });
+      this.drinkPicker.appendChild(btn);
+    }
+    this.drinkPicker.classList.remove('hidden');
+  }
+
+  closeDrinkPicker() {
+    this.drinkPicker.classList.add('hidden');
+  }
+
   showEnlightenmentPopup() {
     this.enlightenPopup.classList.remove('hidden');
     if (this.enlightenTimer) clearTimeout(this.enlightenTimer);
@@ -341,6 +385,9 @@ export class PlayerUI {
   }
 
   setNearbyProp(prop: FurnitureItem | null) {
+    if (this.nearbyProp?.id !== prop?.id) {
+      this.closeDrinkPicker();
+    }
     this.nearbyProp = prop;
     if (prop && prop.action) {
       this.propBtn.textContent = prop.action.label;
