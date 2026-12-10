@@ -25,6 +25,7 @@ export type ClientMessage =
   | { t: 'hold'; item: number } // 0=none, 1=cocktail, 2=soda, 3=pizza, 4=glowstick, 5=leblebi, 6=seytan_gulduren
   | { t: 'sit'; propId: string }
   | { t: 'beat' }
+  | { t: 'chat'; text: string }
   | { t: 'ping' }
   | { t: 'style'; style: Partial<CharacterStyle> };
 
@@ -37,6 +38,7 @@ export type ServerJsonMessage =
   | { t: 'kicked'; reason: string }
   | { t: 'beat'; by: string }
   | { t: 'beat_cd'; remainMs: number }
+  | { t: 'chat'; id: number; name: string; text: string }
   | { t: 'pong' }
   | { t: 'ev'; j?: PlayerPublic[]; l?: number[]; m?: PlayerPublic[] };
 

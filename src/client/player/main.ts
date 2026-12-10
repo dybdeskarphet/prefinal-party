@@ -59,6 +59,7 @@ async function bootstrap() {
   let sessionToken: string | null = saved.token || null;
   let lastCaptcha = '';
   let joined = false;
+  let localPlayerId: number | null = null;
   let autoReconnecting = false;
   let trackIdx = 0;
   let drinkToggle = 0;
@@ -86,6 +87,7 @@ async function bootstrap() {
 
       if (msg.t === 'welcome') {
         joined = true;
+        localPlayerId = msg.id;
         autoReconnecting = false;
         sessionToken = msg.token;
         saveSession({ name: playerName, token: sessionToken, style: ui.style });
@@ -108,6 +110,12 @@ async function bootstrap() {
       if (msg.t === 'beat_cd') {
         const sec = Math.max(1, Math.ceil(msg.remainMs / 1000));
         ui.showToast(`⏳ Beat Drop için ${sec} sn bekle!`);
+        return;
+      }
+
+      if (msg.t === 'chat') {
+        world.showChatBubble(msg.id, msg.text);
+        ui.appendChatMessage(msg.name, msg.text, msg.id === localPlayerId);
         return;
       }
 
@@ -257,6 +265,10 @@ async function bootstrap() {
     },
     onPropAction: handlePropAction,
     onConsumeHeldItem: handleConsumeHeldItem,
+    onChat: (text) => {
+      if (!joined) return;
+      net.sendChat(text);
+    },
   });
 
   world.onCountChange = (count) => ui.setPlayerCount(count);

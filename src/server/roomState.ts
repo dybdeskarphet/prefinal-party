@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { Server, ServerWebSocket } from 'bun';
 import {
   BEAT_DROP_COOLDOWN_MS,
+  CHAT_COOLDOWN_MS,
   DISCONNECT_GRACE_MS,
   EMOTE_COOLDOWN_MS,
   EMOTE_IDS,
@@ -10,6 +11,7 @@ import {
   INTERACT_COOLDOWN_MS,
   INTERACT_KINDS,
   INTERACT_RANGE,
+  MAX_CHAT_LENGTH,
   MAX_EMOTES_PER_TICK,
   MAX_INTERACTS_PER_TICK,
   MAX_PLAYERS,
@@ -28,6 +30,7 @@ import {
   type MovedEntry,
 } from '../shared/protocol';
 import { isCaptchaValid, sanitizeName } from './auth';
+import { censorText } from './profanity';
 
 export const ROOM_TOPIC = 'room';
 
@@ -57,6 +60,7 @@ interface PlayerInternal {
   lastInteractAt: number;
   lastStyleAt: number;
   lastHoldAt: number;
+  lastChatAt: number;
   graceTimer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -245,6 +249,7 @@ export class RoomState {
       lastInteractAt: 0,
       lastStyleAt: 0,
       lastHoldAt: 0,
+      lastChatAt: 0,
       graceTimer: null,
     };
 
@@ -416,6 +421,27 @@ export class RoomState {
 
     this.lastBeatDropAt = now;
     server.publish(ROOM_TOPIC, JSON.stringify({ t: 'beat', by: p.name }));
+  }
+
+  handleChat(playerId: number, textRaw: unknown, server: Server<WsData>) {
+    const p = this.players.get(playerId);
+    if (!p || typeof textRaw !== 'string') return;
+    const now = Date.now();
+    if (now - p.lastChatAt < CHAT_COOLDOWN_MS) return;
+
+    const clean = textRaw
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, MAX_CHAT_LENGTH);
+    if (!clean) return;
+
+    p.lastChatAt = now;
+    const censored = censorText(clean);
+    server.publish(
+      ROOM_TOPIC,
+      JSON.stringify({ t: 'chat', id: p.id, name: p.name, text: censored })
+    );
   }
 
   handleClose(ws: ServerWebSocket<WsData>) {

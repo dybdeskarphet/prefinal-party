@@ -44,6 +44,15 @@ interface FloatingEmote {
   seed: number;
 }
 
+interface FloatingBubble {
+  root: Container;
+  playerId: number;
+  x: number;
+  y: number;
+  startAt: number;
+  dur: number;
+}
+
 interface SharedActorTextures {
   shadow: Texture;
   ringLocal: Texture;
@@ -304,6 +313,7 @@ export class PixiWorld {
 
   private actors = new Map<number, CharacterActor>();
   private floatingEmotes: FloatingEmote[] = [];
+  private chatBubbles = new Map<number, FloatingBubble>();
   private sharedActorTex!: SharedActorTextures;
   private nextProximityCheckAt = 0;
 
@@ -645,6 +655,63 @@ export class PixiWorld {
     sfx.playEmote();
   }
 
+  showChatBubble(playerId: number, text: string) {
+    const actor = this.actors.get(playerId);
+    if (!actor) return;
+    const prev = this.chatBubbles.get(playerId);
+    if (prev) {
+      this.fxLayer.removeChild(prev.root);
+      prev.root.destroy({ children: true });
+      this.chatBubbles.delete(playerId);
+    }
+
+    const short = text.length > 36 ? `${text.slice(0, 35)}…` : text;
+    const root = new Container();
+    const label = new BitmapText({
+      text: short,
+      style: {
+        fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
+        fontSize: 9,
+        fontWeight: 'bold',
+        fill: 0xffffff,
+      },
+      resolution: 2,
+    });
+    label.anchor.set(0.5, 0.5);
+    label.tint = 0xfff8eb;
+
+    const padW = Math.min(200, Math.ceil(label.width) + 12);
+    const padH = 15;
+    const border = new Sprite(Texture.WHITE);
+    border.anchor.set(0.5, 0.5);
+    border.width = padW + 2;
+    border.height = padH + 2;
+    border.tint = 0x38e8ff;
+    border.alpha = 0.85;
+
+    const bg = new Sprite(Texture.WHITE);
+    bg.anchor.set(0.5, 0.5);
+    bg.width = padW;
+    bg.height = padH;
+    bg.tint = 0x140c26;
+    bg.alpha = 0.92;
+
+    root.addChild(border);
+    root.addChild(bg);
+    root.addChild(label);
+    root.position.set(Math.round(actor.rx), Math.round(actor.ry - 66));
+    this.fxLayer.addChild(root);
+
+    this.chatBubbles.set(playerId, {
+      root,
+      playerId,
+      x: actor.rx,
+      y: actor.ry - 66,
+      startAt: this.elapsed,
+      dur: 4.5,
+    });
+  }
+
   private spawnEmote(playerId: number, emoteId: string, startAt: number) {
     const actor = this.actors.get(playerId);
     if (!actor) return;
@@ -844,6 +911,22 @@ export class PixiWorld {
       em.sprite.alpha = prog < 0.14 ? prog / 0.14 : prog > 0.7 ? (1 - prog) / 0.3 : 1;
       const pop = prog < 0.14 ? 1.55 - (prog / 0.14) * 0.25 : 1.3;
       em.sprite.scale.set(pop);
+    }
+
+    for (const [pid, b] of this.chatBubbles) {
+      const age = t - b.startAt;
+      if (age >= b.dur) {
+        this.fxLayer.removeChild(b.root);
+        b.root.destroy({ children: true });
+        this.chatBubbles.delete(pid);
+        continue;
+      }
+      const owner = this.actors.get(pid);
+      const bx = owner ? owner.rx : b.x;
+      const by = owner ? owner.ry - 66 : b.y;
+      b.root.position.set(Math.round(bx), Math.round(by));
+      const prog = age / b.dur;
+      b.root.alpha = prog < 0.08 ? prog / 0.08 : prog > 0.82 ? (1 - prog) / 0.18 : 1;
     }
   }
 }

@@ -14,6 +14,7 @@ async function bootstrap() {
   const screenDot = document.getElementById('screenDot') as HTMLElement;
   const screenCount = document.getElementById('screenCount') as HTMLElement;
   const screenToast = document.getElementById('screenToast') as HTMLElement;
+  const screenChatFeed = document.getElementById('screenChatFeed') as HTMLElement;
   const qrCard = document.getElementById('qrCard') as HTMLElement;
   const qrBox = document.getElementById('qrBox') as HTMLElement;
   const qrUrlLabel = document.getElementById('qrUrlLabel') as HTMLElement;
@@ -32,6 +33,27 @@ async function bootstrap() {
     screenToastTimer = setTimeout(() => screenToast.classList.add('hidden'), 3000);
   }
 
+  function appendScreenChat(name: string, text: string) {
+    const row = document.createElement('div');
+    row.className = 'chat-line';
+    const who = document.createElement('span');
+    who.className = 'chat-author';
+    who.textContent = `${name}: `;
+    const body = document.createElement('span');
+    body.className = 'chat-text';
+    body.textContent = text;
+    row.appendChild(who);
+    row.appendChild(body);
+    screenChatFeed.appendChild(row);
+    while (screenChatFeed.children.length > 6) {
+      screenChatFeed.removeChild(screenChatFeed.firstChild!);
+    }
+    setTimeout(() => {
+      row.classList.add('fading');
+      setTimeout(() => row.remove(), 500);
+    }, 18_000);
+  }
+
   const net = new ScreenNet({
     onStatus: (online) => screenDot.classList.toggle('offline', !online),
     onAuthLost: () => {
@@ -47,6 +69,9 @@ async function bootstrap() {
       } else if (msg.t === 'beat') {
         world.triggerGlobalBeatDrop();
         showScreenToast(`💖 ${msg.by} BEAT DROP PATLATTI! 🎧`);
+      } else if (msg.t === 'chat') {
+        world.showChatBubble(msg.id, msg.text);
+        appendScreenChat(msg.name, msg.text);
       }
     },
   });

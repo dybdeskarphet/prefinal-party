@@ -191,4 +191,10 @@ export class PlayerNet {
       this.ws.send(JSON.stringify({ t: 'beat' }));
     }
   }
+
+  sendChat(text: string) {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ t: 'chat', text }));
+    }
+  }
 }

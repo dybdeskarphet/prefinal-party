@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { SCREEN_PASSWORD, SESSION_SECRET } from './config';
+import { censorText } from './profanity';
 
 export const COOKIE_NAME = 'party_screen_auth';
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -65,9 +66,10 @@ export function isCaptchaValid(raw: unknown): boolean {
 
 export function sanitizeName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  return raw
+  const cleaned = raw
     .replace(/[\u0000-\u001f\u007f<>`]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 16);
+  return censorText(cleaned).slice(0, 16);
 }

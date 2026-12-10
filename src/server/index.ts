@@ -177,6 +177,8 @@ const server = Bun.serve<WsData>({
         room.handleSit(pid, msg.propId);
       } else if (msg.t === 'beat') {
         room.handleBeatDrop(pid, server);
+      } else if (msg.t === 'chat') {
+        room.handleChat(pid, msg.text, server);
       } else if (msg.t === 'style') {
         room.handleStyleUpdate(pid, msg.style);
       }

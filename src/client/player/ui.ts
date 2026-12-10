@@ -49,6 +49,7 @@ export interface PlayerUICallbacks {
   onInteract: (targetId: number) => void;
   onPropAction: (prop: FurnitureItem) => void;
   onConsumeHeldItem: () => void;
+  onChat: (text: string) => void;
 }
 
 export class PlayerUI {
@@ -71,6 +72,9 @@ export class PlayerUI {
   readonly emoteBar = document.getElementById('emoteBar') as HTMLElement;
   readonly stylePopover = document.getElementById('stylePopover') as HTMLElement;
   readonly muteBtn = document.getElementById('muteBtn') as HTMLButtonElement;
+  readonly chatFeed = document.getElementById('chatFeed') as HTMLElement;
+  readonly chatBar = document.getElementById('chatBar') as HTMLFormElement;
+  readonly chatInput = document.getElementById('chatInput') as HTMLInputElement;
 
   private outfitSwatches = document.getElementById('outfitSwatches') as HTMLElement;
   private hairSwatches = document.getElementById('hairSwatches') as HTMLElement;
@@ -93,6 +97,7 @@ export class PlayerUI {
   private lastEmoteAt = 0;
   private lastInteractAt = 0;
   private lastPropAt = 0;
+  private lastChatAt = 0;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private enlightenTimer: ReturnType<typeof setTimeout> | null = null;
   private nearbyTarget: { id: number; name: string } | null = null;
@@ -275,6 +280,55 @@ export class PlayerUI {
       this.muteBtn.textContent = muted ? '🔇' : '🔊';
     });
 
+    const openChat = () => {
+      sfx.playUiTap();
+      this.stylePopover.classList.add('hidden');
+      this.syncPreviewLoopState();
+      this.chatBar.classList.remove('hidden');
+      this.chatInput.focus();
+    };
+    const closeChat = () => {
+      this.chatBar.classList.add('hidden');
+      this.chatInput.blur();
+    };
+
+    document.getElementById('openChatBtn')!.addEventListener('click', () => {
+      if (this.chatBar.classList.contains('hidden')) openChat();
+      else closeChat();
+    });
+    document.getElementById('closeChatBtn')!.addEventListener('click', closeChat);
+
+    this.chatBar.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = this.chatInput.value.trim();
+      if (!text) {
+        closeChat();
+        return;
+      }
+      const now = Date.now();
+      if (now - this.lastChatAt < 1400) {
+        this.showToast('⏳ Çok hızlı yazıyorsun, 1 sn bekle!');
+        return;
+      }
+      this.lastChatAt = now;
+      this.cb.onChat(text);
+      this.chatInput.value = '';
+      if (window.innerWidth <= 768) closeChat();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!this.joinOverlay.classList.contains('hidden')) return;
+      if (e.key === 'Escape' && !this.chatBar.classList.contains('hidden')) {
+        closeChat();
+      } else if (e.key === 'Enter' && this.chatBar.classList.contains('hidden')) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON') {
+          e.preventDefault();
+          openChat();
+        }
+      }
+    });
+
     this.interactBtn.addEventListener('click', () => this.triggerInteract());
     this.propBtn.addEventListener('click', () => this.triggerPropAction());
     this.consumeBtn.addEventListener('click', () => this.cb.onConsumeHeldItem());
@@ -329,6 +383,27 @@ export class PlayerUI {
       clearInterval(this.previewTimer);
       this.previewTimer = null;
     }
+  }
+
+  appendChatMessage(name: string, text: string, isSelf: boolean) {
+    const row = document.createElement('div');
+    row.className = isSelf ? 'chat-line self' : 'chat-line';
+    const who = document.createElement('span');
+    who.className = 'chat-author';
+    who.textContent = `${name}: `;
+    const body = document.createElement('span');
+    body.className = 'chat-text';
+    body.textContent = text;
+    row.appendChild(who);
+    row.appendChild(body);
+    this.chatFeed.appendChild(row);
+    while (this.chatFeed.children.length > 4) {
+      this.chatFeed.removeChild(this.chatFeed.firstChild!);
+    }
+    setTimeout(() => {
+      row.classList.add('fading');
+      setTimeout(() => row.remove(), 450);
+    }, 14_000);
   }
 
   showEnlightenmentPopup() {
