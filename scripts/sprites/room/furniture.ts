@@ -884,15 +884,15 @@ export function generateFurnitureSheet(): {
         accent: '#e2e8f5',
         skin: '#f2c296',
       },
-      // 5. Zeynep Sude Oktay / Zoktay (Blue — tall ~1.70m, dark brunette streetwear + braid strands)
+      // 5. Zeynep Sude Oktay / Zoktay (Blue — tall ~1.70m, iconic electric-blue hair + streetwear!)
       {
         gx: 118,
         gy: 29,
-        hair: '#4a3022',
-        hairHi: '#704c38',
+        hair: '#1e6bd6',
+        hairHi: '#62c4ff',
         hairStyle: 'braids_long',
-        outfit: '#2699f2',
-        outfitHi: '#6cc8ff',
+        outfit: '#1d4ed8',
+        outfitHi: '#52b4ff',
         accent: '#ffffff',
         skin: '#f5c89b',
       },
