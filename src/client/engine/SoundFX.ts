@@ -2,9 +2,35 @@
 class SoundFX {
   private ctx: AudioContext | null = null;
   private muted: boolean;
+  private unlocked = false;
 
   constructor(defaultMuted = false) {
     this.muted = defaultMuted;
+    if (typeof window !== 'undefined') {
+      // iOS Safari strictly requires synchronous AudioContext unlock inside a user gesture
+      const unlock = () => {
+        if (this.unlocked) return;
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        try {
+          const buf = ctx.createBuffer(1, 1, ctx.sampleRate);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+          if (ctx.state === 'suspended') void ctx.resume();
+          this.unlocked = true;
+          window.removeEventListener('touchstart', unlock);
+          window.removeEventListener('pointerdown', unlock);
+          window.removeEventListener('keydown', unlock);
+        } catch {
+          // retry on next gesture
+        }
+      };
+      window.addEventListener('touchstart', unlock, { passive: true });
+      window.addEventListener('pointerdown', unlock, { passive: true });
+      window.addEventListener('keydown', unlock, { passive: true });
+    }
   }
 
   isMuted(): boolean {

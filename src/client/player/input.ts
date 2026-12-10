@@ -84,7 +84,11 @@ export class PlayerInput {
       e.preventDefault();
       this.pointerId = e.pointerId;
       this.knobEl.classList.add('dragging');
-      this.padEl.setPointerCapture(e.pointerId);
+      try {
+        this.padEl.setPointerCapture(e.pointerId);
+      } catch {
+        // iOS Safari may throw InvalidStateError on interrupted pointer capture
+      }
       this.updateFromPointer(e.clientX, e.clientY);
     });
 
@@ -103,6 +107,13 @@ export class PlayerInput {
 
     this.padEl.addEventListener('pointerup', release);
     this.padEl.addEventListener('pointercancel', release);
+    this.padEl.addEventListener('lostpointercapture', release);
+  }
+
+  private isTypingTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
   }
 
   private syncKeyboard() {
@@ -118,7 +129,7 @@ export class PlayerInput {
     const moveKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD']);
 
     window.addEventListener('keydown', (e) => {
-      if (!this.cb.isActive()) return;
+      if (!this.cb.isActive() || this.isTypingTarget(e.target)) return;
       if (moveKeys.has(e.code)) {
         e.preventDefault();
         this.keysDown.add(e.code);

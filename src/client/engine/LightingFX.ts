@@ -3,11 +3,12 @@ import { ROOM_HEIGHT, ROOM_WIDTH } from '../../shared/constants';
 import { DANCE_FLOOR } from '../../shared/roomMap';
 
 // Single-Quad (2-triangle) GPU Fragment Shader for the 720-tile LED Dance Floor + 60fps Heart Wave!
-// Zero CPU tile loops, zero Graphics mesh triangulation, silky smooth 60fps on any GPU.
+// Written in portable GLSL ES 1.00 (WebGL1 + WebGL2 + Safari Metal/ANGLE compatible).
 const DANCE_VERT_GL = /* glsl */ `
-  in vec2 aPosition;
-  in vec2 aUV;
-  out vec2 vUV;
+  precision mediump float;
+  attribute vec2 aPosition;
+  attribute vec2 aUV;
+  varying vec2 vUV;
 
   uniform mat3 uProjectionMatrix;
   uniform mat3 uWorldTransformMatrix;
@@ -21,8 +22,8 @@ const DANCE_VERT_GL = /* glsl */ `
 `;
 
 const DANCE_FRAG_GL = /* glsl */ `
-  in vec2 vUV;
-  out vec4 finalColor;
+  precision mediump float;
+  varying vec2 vUV;
 
   uniform float uBeat;
   uniform float uHeartActive;
@@ -31,23 +32,23 @@ const DANCE_FRAG_GL = /* glsl */ `
   uniform vec2 uSize;
 
   vec3 paletteColor(float idx) {
-    int k = int(mod(floor(idx), 6.0));
-    if (k == 0) return vec3(0.298, 0.114, 0.420); // 0x4c1d6b
-    if (k == 1) return vec3(0.482, 0.173, 0.749); // 0x7b2cbf
-    if (k == 2) return vec3(0.788, 0.094, 0.431); // 0xc9186e
-    if (k == 3) return vec3(0.114, 0.306, 0.537); // 0x1d4e89
-    if (k == 4) return vec3(0.000, 0.545, 0.545); // 0x008b8b
-    return vec3(0.416, 0.173, 0.439);             // 0x6a2c70
+    float k = mod(floor(idx), 6.0);
+    if (k < 0.5) return vec3(0.298, 0.114, 0.420); // 0x4c1d6b
+    if (k < 1.5) return vec3(0.482, 0.173, 0.749); // 0x7b2cbf
+    if (k < 2.5) return vec3(0.788, 0.094, 0.431); // 0xc9186e
+    if (k < 3.5) return vec3(0.114, 0.306, 0.537); // 0x1d4e89
+    if (k < 4.5) return vec3(0.000, 0.545, 0.545); // 0x008b8b
+    return vec3(0.416, 0.173, 0.439);              // 0x6a2c70
   }
 
   void main() {
     vec2 cellPos = vUV * uGrid;
     vec2 cell = floor(cellPos);
-    vec2 frac = fract(cellPos);
+    vec2 cellFrac = fract(cellPos);
 
     // Crisp 1px dark grout seam around each 16x16 LED tile
-    if (frac.x < 0.0625 || frac.x > 0.9375 || frac.y < 0.0625 || frac.y > 0.9375) {
-      finalColor = vec4(0.0);
+    if (cellFrac.x < 0.0625 || cellFrac.x > 0.9375 || cellFrac.y < 0.0625 || cellFrac.y > 0.9375) {
+      gl_FragColor = vec4(0.0);
       return;
     }
 
@@ -87,7 +88,7 @@ const DANCE_FRAG_GL = /* glsl */ `
     }
 
     // Premultiplied alpha output matching PixiJS WebGL blend pipeline
-    finalColor = vec4(col * alpha, alpha);
+    gl_FragColor = vec4(col * alpha, alpha);
   }
 `;
 
@@ -148,7 +149,7 @@ export class LightingFX {
   readonly overlayLayer = new Container();
   readonly particleLayer = new Container();
 
-  private danceShader!: Shader;
+  private danceShader: Shader | null = null;
   private heartWaveGfx = new Graphics();
   private djEqGfx = new Graphics();
   private laserGfx = new Graphics();
@@ -198,31 +199,41 @@ export class LightingFX {
     }
 
     // Single-quad GPU GLSL Shader for the 720-tile LED dance floor (2 triangles, 0% CPU!)
-    const danceGeo = new MeshGeometry({
-      positions: new Float32Array([
-        0, 0,
-        DANCE_FLOOR.w, 0,
-        DANCE_FLOOR.w, DANCE_FLOOR.h,
-        0, DANCE_FLOOR.h,
-      ]),
-      uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
-      indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
-    });
-    this.danceShader = Shader.from({
-      gl: { vertex: DANCE_VERT_GL, fragment: DANCE_FRAG_GL },
-      resources: {
-        danceUniforms: {
-          uBeat: { value: 0, type: 'f32' },
-          uHeartActive: { value: 0, type: 'f32' },
-          uWaveProg: { value: 0, type: 'f32' },
-          uGrid: { value: new Float32Array([DANCE_FLOOR.w / 16, DANCE_FLOOR.h / 16]), type: 'vec2<f32>' },
-          uSize: { value: new Float32Array([DANCE_FLOOR.w, DANCE_FLOOR.h]), type: 'vec2<f32>' },
+    try {
+      const danceGeo = new MeshGeometry({
+        positions: new Float32Array([
+          0, 0,
+          DANCE_FLOOR.w, 0,
+          DANCE_FLOOR.w, DANCE_FLOOR.h,
+          0, DANCE_FLOOR.h,
+        ]),
+        uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
+        indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+      });
+      this.danceShader = Shader.from({
+        gl: { vertex: DANCE_VERT_GL, fragment: DANCE_FRAG_GL },
+        resources: {
+          danceUniforms: {
+            uBeat: { value: 0, type: 'f32' },
+            uHeartActive: { value: 0, type: 'f32' },
+            uWaveProg: { value: 0, type: 'f32' },
+            uGrid: { value: new Float32Array([DANCE_FLOOR.w / 16, DANCE_FLOOR.h / 16]), type: 'vec2<f32>' },
+            uSize: { value: new Float32Array([DANCE_FLOOR.w, DANCE_FLOOR.h]), type: 'vec2<f32>' },
+          },
         },
-      },
-    });
-    const danceMesh = new Mesh({ geometry: danceGeo, shader: this.danceShader });
-    danceMesh.position.set(DANCE_FLOOR.x, DANCE_FLOOR.y);
-    this.floorLayer.addChild(danceMesh);
+      });
+      const danceMesh = new Mesh({ geometry: danceGeo, shader: this.danceShader });
+      danceMesh.position.set(DANCE_FLOOR.x, DANCE_FLOOR.y);
+      this.floorLayer.addChild(danceMesh);
+    } catch {
+      const fallback = new Sprite(Texture.WHITE);
+      fallback.position.set(DANCE_FLOOR.x, DANCE_FLOOR.y);
+      fallback.width = DANCE_FLOOR.w;
+      fallback.height = DANCE_FLOOR.h;
+      fallback.tint = 0x4c1d6b;
+      fallback.alpha = 0.35;
+      this.floorLayer.addChild(fallback);
+    }
 
     const spotColors = [0xff4d8d, 0x38e8ff, 0xb56cff, 0xffd166, 0x2ee6a6];
     for (let i = 0; i < 5; i++) {
@@ -395,10 +406,12 @@ export class LightingFX {
     const dfCy = DANCE_FLOOR.y + DANCE_FLOOR.h / 2;
 
     // 1. LED Dance Floor — 100% GPU GLSL Shader (just 3 float uniform updates, 60fps silky smooth!)
-    const danceU = this.danceShader.resources.danceUniforms.uniforms;
-    danceU.uBeat = beat;
-    danceU.uHeartActive = heartActive ? 1.0 : 0.0;
-    danceU.uWaveProg = heartActive ? heartAge / this.heartWaveDur : 0.0;
+    if (this.danceShader) {
+      const danceU = this.danceShader.resources.danceUniforms.uniforms;
+      danceU.uBeat = beat;
+      danceU.uHeartActive = heartActive ? 1.0 : 0.0;
+      danceU.uWaveProg = heartActive ? heartAge / this.heartWaveDur : 0.0;
+    }
 
     // 2. Expanding Heart Shockwave Rings (only cleared/drawn while active, plus 1 clean clear on end)
     if (heartActive) {

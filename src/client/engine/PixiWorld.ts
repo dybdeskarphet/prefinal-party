@@ -376,6 +376,11 @@ export class PixiWorld {
       if (document.hidden) this.app.ticker.stop();
       else this.app.ticker.start();
     });
+
+    // Keep renderer sized accurately on iOS Safari address bar & keyboard transitions
+    window.visualViewport?.addEventListener('resize', () => {
+      this.app.resize();
+    });
   }
 
   getPlayerCount(): number {

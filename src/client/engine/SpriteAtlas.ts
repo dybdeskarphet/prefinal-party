@@ -30,6 +30,7 @@ interface CharacterAtlasJson {
 export interface BakedCharacterSheet {
   key: string;
   source: TextureSource;
+  canvas: HTMLCanvasElement;
   frames: Texture[]; // 12 frames = dir * 3 + step
   refCount: number;
 }
@@ -214,6 +215,7 @@ export class SpriteAtlas {
     const sheet: BakedCharacterSheet = {
       key,
       source: baseTex.source,
+      canvas: outCanvas,
       frames,
       refCount: 1,
     };
@@ -228,6 +230,9 @@ export class SpriteAtlas {
       this.bakedStyles.delete(sheet.key);
       for (const f of sheet.frames) f.destroy(false);
       sheet.source.destroy();
+      // Immediately reclaim offscreen canvas backing memory on iOS Safari
+      sheet.canvas.width = 0;
+      sheet.canvas.height = 0;
     }
   }
 
