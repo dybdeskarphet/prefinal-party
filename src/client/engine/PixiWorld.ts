@@ -10,6 +10,7 @@ import {
 import type { DecodedBinaryTick } from '../../shared/protocol';
 import {
   FURNITURE,
+  findFurnitureById,
   findNearbyInteractiveProp,
   findSeatAtPosition,
   isOnDanceFloor,
@@ -207,6 +208,10 @@ export class PixiWorld {
     if (withSfx) sfx.playDiscoSwitch();
   }
 
+  setWishCount(count: number) {
+    this.lighting.setWishCount(count);
+  }
+
   triggerGlobalBeatDrop() {
     sfx.playBeatDrop();
     this.lighting.triggerBeatDrop(this.elapsed);
@@ -229,6 +234,65 @@ export class PixiWorld {
       actor.hopUntil = Math.max(actor.hopUntil, this.elapsed + 0.55);
       this.lighting.triggerKaraokeSpotlight(actor.rx, actor.ry, this.elapsed);
       this.overlays.spawnEmote(this.atlas, actor, 'music', this.elapsed);
+    }
+  }
+
+  triggerSyncedPropFX(
+    playerId: number,
+    propId: string,
+    kind: PropActionKind,
+    note?: string,
+    extraNum = 0
+  ) {
+    const prop = findFurnitureById(propId);
+    const actor = this.actors.get(playerId) ?? null;
+    const isLocalOrScreen = this.mode === 'full' || playerId === this.localId;
+    const cx = prop ? prop.x + prop.w / 2 : actor?.rx ?? 0;
+    const cy = prop ? prop.y + prop.h * 0.45 : actor?.ry ?? 0;
+
+    if (actor) actor.hopUntil = Math.max(actor.hopUntil, this.elapsed + 0.4);
+
+    if (kind === 'play_arcade') {
+      if (isLocalOrScreen) sfx.playArcade();
+      this.lighting.spawnBurst(cx, cy, [0x2ee6a6, 0xffd166, 0xff4d8d], 14);
+    } else if (kind === 'play_jukebox') {
+      if (isLocalOrScreen) sfx.playJukebox(extraNum);
+      this.lighting.spawnBurst(cx, cy, [0x38e8ff, 0xff4d8d, 0xb56cff], 14);
+      if (actor) this.overlays.spawnEmote(this.atlas, actor, 'music', this.elapsed);
+    } else if (kind === 'take_photo' || kind === 'photo_arch') {
+      if (isLocalOrScreen) sfx.playCamera();
+      this.lighting.triggerCameraFlash(actor ? actor.rx : cx, actor ? actor.ry : cy, this.elapsed);
+    } else if (kind === 'admire_view') {
+      if (isLocalOrScreen) sfx.playJukebox(1);
+      this.lighting.spawnShootingStar();
+      if (actor) this.overlays.spawnEmote(this.atlas, actor, 'sparkle', this.elapsed);
+    } else if (kind === 'warm_firepit') {
+      if (isLocalOrScreen) sfx.playUiTap();
+      this.lighting.spawnBurst(cx, cy - 4, [0xff5722, 0xff9800, 0xffd166], 18);
+      if (actor) this.overlays.spawnEmote(this.atlas, actor, 'heart', this.elapsed);
+    } else if (kind === 'play_pool' || kind === 'play_foosball' || kind === 'play_darts' || kind === 'play_tavla') {
+      if (isLocalOrScreen) sfx.playGameHit();
+      this.lighting.spawnBurst(cx, cy, [0x2ee6a6, 0xffd166, 0x38e8ff, 0xff4d8d], 16);
+    } else if (kind === 'gift_box') {
+      if (isLocalOrScreen) sfx.playPickup();
+      this.lighting.spawnBurst(cx, cy - 4, [0xff4d8d, 0xffd166, 0x2ee6a6, 0x38e8ff], 18);
+      if (actor) this.overlays.spawnEmote(this.atlas, actor, 'party', this.elapsed);
+    } else if (kind === 'gacha') {
+      if (isLocalOrScreen) sfx.playGacha(extraNum === 1);
+      this.lighting.spawnBurst(cx, cy, [0xffd166, 0x2ee6a6, 0xff4d8d, 0x38e8ff], extraNum === 1 ? 28 : 16);
+      if (actor && extraNum === 1) this.overlays.spawnEmote(this.atlas, actor, 'sparkle', this.elapsed);
+    } else if (kind === 'enlighten_snail') {
+      this.lighting.spawnBurst(cx + 12, cy, [0xff4d8d, 0x38e8ff, 0xffd166, 0x2ee6a6, 0xb56cff], 16);
+      if (actor) {
+        actor.enlightenUntil = this.elapsed + 5.2;
+        if (isLocalOrScreen) sfx.playEnlightenment();
+        this.lighting.spawnEnlightenment(actor.rx, actor.ry);
+        this.overlays.spawnEmote(this.atlas, actor, 'sparkle', this.elapsed);
+      }
+    }
+
+    if (actor && note && kind !== 'enlighten_snail') {
+      this.overlays.showChatBubble(actor, note, this.elapsed);
     }
   }
 

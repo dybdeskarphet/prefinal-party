@@ -83,6 +83,10 @@ export class PlayerNet {
     this.client.sendJson({ t: 'karaoke' });
   }
 
+  sendPropFx(propId: string) {
+    this.client.sendJson({ t: 'prop_fx', propId });
+  }
+
   sendBoardPost(text: string) {
     this.client.sendJson({ t: 'board_post', text });
   }

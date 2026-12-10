@@ -158,6 +158,8 @@ const server = Bun.serve<WsData>({
       if (ws.data.role === 'screen') {
         if (msg.t === 'kick' && typeof msg.id === 'number') {
           room.handleKick(msg.id);
+        } else if (msg.t === 'board_delete' && typeof msg.id === 'number') {
+          room.handleBoardDelete(msg.id, server);
         }
         return;
       }
@@ -188,6 +190,8 @@ const server = Bun.serve<WsData>({
         room.handleDiscoTheme(pid, server);
       } else if (msg.t === 'karaoke') {
         room.handleKaraoke(pid, server);
+      } else if (msg.t === 'prop_fx') {
+        room.handlePropFx(pid, msg.propId, server);
       } else if (msg.t === 'board_post') {
         room.handleBoardPost(pid, msg.text, server);
       } else if (msg.t === 'chat') {

@@ -45,8 +45,10 @@ export class LightingFX {
   private laserGfx = new Graphics();
   private vistaGfx = new Graphics();
   private fairyGfx = new Graphics();
+  private wishTreeGfx = new Graphics();
   private stageFxGfx = new Graphics();
   private flashGfx = new Graphics();
+  private wishCount = 0;
   private spotlights: Sprite[] = [];
   private ambientGlows: { sp: Sprite; baseAlpha: number; freq: number; phase: number }[] = [];
   private glowTex: Texture;
@@ -121,8 +123,39 @@ export class LightingFX {
     this.overlayLayer.addChild(this.djEqGfx);
     this.overlayLayer.addChild(this.heartWaveGfx);
     this.overlayLayer.addChild(this.fairyGfx);
+    this.overlayLayer.addChild(this.wishTreeGfx);
     this.overlayLayer.addChild(this.stageFxGfx);
     this.overlayLayer.addChild(this.flashGfx);
+  }
+
+  setWishCount(count: number) {
+    this.wishCount = Math.max(0, Math.min(10, count | 0));
+    this.redrawWishPapers();
+  }
+
+  private redrawWishPapers() {
+    const g = this.wishTreeGfx;
+    g.clear();
+    if (this.wishCount <= 0) return;
+    // Branch slots on wish-tree (x=140, y=266, w=92, h=112)
+    const slots: [number, number, number][] = [
+      [182, 294, 0xfff6cc],
+      [170, 308, 0xff85c0],
+      [196, 310, 0x38e8ff],
+      [162, 324, 0xffd166],
+      [184, 326, 0x9effdb],
+      [206, 324, 0xfff6cc],
+      [158, 342, 0x38e8ff],
+      [176, 344, 0xff85c0],
+      [194, 342, 0xffd166],
+      [212, 340, 0x9effdb],
+    ];
+    for (let i = 0; i < this.wishCount && i < slots.length; i++) {
+      const [px, py, col] = slots[i];
+      g.rect(px, py - 2, 1, 2).fill({ color: 0xffd166, alpha: 0.9 });
+      g.rect(px - 2, py, 5, 6).fill({ color: 0x0a0614, alpha: 0.85 });
+      g.rect(px - 1, py + 1, 3, 4).fill({ color: col, alpha: 0.96 });
+    }
   }
 
   setDiscoTheme(theme: number) {

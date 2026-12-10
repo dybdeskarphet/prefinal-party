@@ -253,6 +253,14 @@ export class PlayerUI {
 
   setBoardNotes(notes: readonly BoardNote[]) {
     this.boardNotesEl.innerHTML = '';
+    if (notes.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'board-note';
+      empty.style.opacity = '0.75';
+      empty.textContent = 'Henüz dilek asılmadı — ilk dilek kağıdını sen as!';
+      this.boardNotesEl.appendChild(empty);
+      return;
+    }
     for (const n of notes) {
       const row = document.createElement('div');
       row.className = 'board-note';

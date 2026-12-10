@@ -8,7 +8,10 @@ import {
   type PlayerPublic,
 } from './constants';
 
+import type { PropActionKind } from './roomMap';
+
 export interface BoardNote {
+  id: number;
   by: string;
   text: string;
 }
@@ -17,6 +20,7 @@ export interface BoardNote {
 export type ClientMessage =
   | { t: 'screen_hello' }
   | { t: 'kick'; id: number }
+  | { t: 'board_delete'; id: number }
   | {
       t: 'join';
       name: string;
@@ -33,6 +37,7 @@ export type ClientMessage =
   | { t: 'confetti' }
   | { t: 'disco' }
   | { t: 'karaoke' }
+  | { t: 'prop_fx'; propId: string }
   | { t: 'board_post'; text: string }
   | { t: 'chat'; text: string }
   | { t: 'ping' }
@@ -51,6 +56,8 @@ export type ServerJsonMessage =
   | { t: 'confetti_cd'; remainMs: number }
   | { t: 'disco'; theme: number; by: string }
   | { t: 'karaoke'; id: number; by: string }
+  | { t: 'prop_fx'; id: number; by: string; propId: string; kind: PropActionKind; note?: string; extra?: number }
+  | { t: 'prop_fx_cd'; remainMs: number }
   | { t: 'board'; notes: BoardNote[] }
   | { t: 'chat'; id: number; name: string; text: string }
   | { t: 'pong' }

@@ -94,7 +94,7 @@ describe('roomMap collision, seats, and interactive props', () => {
         expect(found?.prop.id).toBe(f.id);
       }
     }
-    expect(totalSeats).toBe(36);
+    expect(totalSeats).toBe(35);
   });
 
   test('3-seater sofa seats up to 3 players and rejects a 4th', () => {
@@ -126,8 +126,9 @@ describe('roomMap collision, seats, and interactive props', () => {
       ['bird-snail', 1814, 174],
       ['terrace-firepit', 132, 192],
       ['terrace-photo-arch', 1702, 186],
-      ['study-chalkboard', 166, 304],
-      ['study-coffee', 342, 308],
+      ['wish-tree', 186, 392],
+      ['gift-pile-l', 90, 390],
+      ['newyear-coffee', 350, 308],
       ['karaoke-mic', 110, 756],
       ['disco-switch', 710, 312],
       ['confetti-cannon', 1298, 312],

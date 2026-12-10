@@ -1,5 +1,6 @@
 import '../styles/main.css';
 import { DISCO_THEME_NAMES } from '../../shared/constants';
+import type { BoardNote } from '../../shared/protocol';
 import { PixiWorld } from '../engine/PixiWorld';
 import { sfx } from '../engine/SoundFX';
 import { ChatFeed } from '../shared/ChatFeed';
@@ -22,7 +23,9 @@ async function bootstrap() {
   const qrUrlLabel = document.getElementById('qrUrlLabel') as HTMLElement;
   const modDrawer = document.getElementById('modDrawer') as HTMLElement;
   const modList = document.getElementById('modList') as HTMLElement;
+  const screenWishList = document.getElementById('screenWishList') as HTMLElement;
   const muteBtn = document.getElementById('btnScreenMute') as HTMLButtonElement;
+  let boardNotes: BoardNote[] = [];
 
   const world = new PixiWorld('full');
   await world.init(canvas);
@@ -46,6 +49,9 @@ async function bootstrap() {
       if (msg.t === 'snapshot') {
         world.setSnapshot(msg.players, null);
         if (typeof msg.discoTheme === 'number') world.setDiscoTheme(msg.discoTheme, false);
+        boardNotes = msg.boardNotes ?? [];
+        world.setWishCount(boardNotes.length);
+        if (!modDrawer.classList.contains('hidden')) renderWishList();
       } else if (msg.t === 'ev') {
         world.applyControlEvent(msg);
       } else if (msg.t === 'beat') {
@@ -60,6 +66,12 @@ async function bootstrap() {
       } else if (msg.t === 'karaoke') {
         world.triggerGlobalKaraoke(msg.id);
         showScreenToast(`🎤 ${msg.by} karaoke sahnesinde!`);
+      } else if (msg.t === 'prop_fx') {
+        world.triggerSyncedPropFX(msg.id, msg.propId, msg.kind, msg.note, msg.extra ?? 0);
+      } else if (msg.t === 'board') {
+        boardNotes = msg.notes;
+        world.setWishCount(boardNotes.length);
+        if (!modDrawer.classList.contains('hidden')) renderWishList();
       } else if (msg.t === 'chat') {
         world.showChatBubble(msg.id, msg.text);
         screenChat.append(msg.name, msg.text);
@@ -67,7 +79,33 @@ async function bootstrap() {
     },
   });
 
+  function renderWishList() {
+    if (boardNotes.length === 0) {
+      screenWishList.innerHTML = '<div style="font-size:12px;color:#ccb8c7;padding:6px 0;">Henüz dilek asılmadı.</div>';
+      return;
+    }
+    screenWishList.innerHTML = '';
+    for (const n of boardNotes) {
+      const row = document.createElement('div');
+      row.className = 'mod-row';
+      const span = document.createElement('span');
+      span.style.flex = '1';
+      span.style.minWidth = '0';
+      span.style.wordBreak = 'break-word';
+      span.textContent = `${n.by}: ${n.text}`;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'kick-btn';
+      del.textContent = 'Sil';
+      del.addEventListener('click', () => net.deleteBoardNote(n.id));
+      row.appendChild(span);
+      row.appendChild(del);
+      screenWishList.appendChild(row);
+    }
+  }
+
   function renderModList() {
+    renderWishList();
     const list = world.getPlayersList();
     if (list.length === 0) {
       modList.innerHTML = '<div style="font-size:12px;color:#ccb8c7;padding:8px 0;">Henüz kimse yok.</div>';

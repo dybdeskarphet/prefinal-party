@@ -22,6 +22,8 @@ import {
   MAX_EMOTES_PER_TICK,
   MAX_INTERACTS_PER_TICK,
   MAX_PLAYERS,
+  PROP_FX_COOLDOWN_MS,
+  PROP_GLOBAL_COOLDOWN_MS,
   SIM_HZ,
   STYLE_COOLDOWN_MS,
   sanitizeStyle,
@@ -29,7 +31,7 @@ import {
   type EmoteId,
   type PlayerPublic,
 } from '../shared/constants';
-import { getItemByIndex } from '../shared/items';
+import { ITEM_REGISTRY, getItemByIndex, type HoldableItemId } from '../shared/items';
 import { LANDMARKS, findFurnitureById, pickBestSeat, pickSpawnPoint, stepPlayerMovement } from '../shared/roomMap';
 import {
   encodeBinaryTick,
@@ -72,22 +74,84 @@ interface PlayerInternal {
   lastHoldAt: number;
   lastChatAt: number;
   lastBoardPostAt: number;
+  lastPropFxAt: number;
   graceTimer: ReturnType<typeof setTimeout> | null;
 }
 
 const validEmotes = new Set<string>(EMOTE_IDS);
 
+const JUKEBOX_TRACKS = [
+  '♪ İyi Bir EM (Synthwave Remix)',
+  '♪ Prefinal Lo-Fi Beats',
+  '♪ Sabaha Kadar Neon Groove',
+  '♪ Midnight Pixel Club',
+] as const;
+
+const VISTA_QUOTES = [
+  '🕰️ Saat Kulesi ve ışıklı köprü gece manzarası efsane!',
+  '🌠 Yıldız kaydı! Finalden AA dileği tutuldu!',
+  '🌙 Teras esintisi ve şehir ışıkları iyi geldi...',
+] as const;
+
+const TAVLA_QUOTES = [
+  '🎲 Düşeş! (6-6) Masayı süpürdü!',
+  '🎲 Hepyek! (1-1) Sağlık olsun...',
+  '🀄 Okey attı! Taşlar havada uçuştu!',
+  '🎲 Kapı aldı, rakip kırıldı!',
+] as const;
+
+const DART_QUOTES = [
+  '🎯 BULLSEYE! Tam 50 puan!',
+  '🎯 Triple 20! 60 puan geldi!',
+  '🎯 180! Profesyonel atış!',
+  '🎯 Kenardan sıyırdı ama stil 10/10!',
+] as const;
+
+const POOL_QUOTES = [
+  '🎱 8 Numara köşe cebine girdi!',
+  '🎱 Müthiş bant vuruşu!',
+  '🎱 Çift top birden girdi!',
+] as const;
+
+const FOOSBALL_QUOTES = [
+  "⚽ GOOOL! 90'a takıldı!",
+  '⚽ Kaleci kurtardı, kontratak!',
+  '⚽ Fırfır yasak ama efsane gol!',
+] as const;
+
+const GIFT_QUOTES = [
+  '🎁 2026 yılı bol şans ve AA getirsin!',
+  '🎁 Sürpriz kutudan neon ışıltı fırladı!',
+  '🎁 Yeni yıl hediyesi açıldı — mutlu yıllar!',
+] as const;
+
+const GACHA_COMMON_POOL: readonly HoldableItemId[] = [
+  'cocktail',
+  'soda',
+  'pizza',
+  'glowstick',
+  'leblebi',
+  'seytan_gulduren',
+  'coffee',
+  'tea',
+];
+
+function pickRandom<T>(arr: readonly T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
 export class RoomState {
   private nextId = 1;
+  private nextBoardNoteId = 1;
   private lastBeatDropAt = 0;
   private lastConfettiAt = 0;
   private lastDiscoAt = 0;
   private lastKaraokeAt = 0;
+  private jukeboxTrackIdx = 0;
   private discoTheme = 0;
-  private boardNotes: BoardNote[] = [
-    { by: 'Hoca', text: 'İyi bir EM notunu eksiksiz alır!' },
-    { by: 'EVK 2026', text: 'Prefinal partisine hoş geldiniz!' },
-  ];
+  private propLastUsedAt = new Map<string, number>();
+  // Wish Tree starts completely empty so guests hang their own New Year's wishes!
+  private boardNotes: BoardNote[] = [];
   private players = new Map<number, PlayerInternal>();
   private tokens = new Map<string, number>(); // active token -> playerId
   // Remembers captcha-verified tokens even after idle/background disconnect so players resume seamlessly
@@ -289,6 +353,7 @@ export class RoomState {
       lastHoldAt: 0,
       lastChatAt: 0,
       lastBoardPostAt: 0,
+      lastPropFxAt: 0,
       graceTimer: null,
     };
 
@@ -537,11 +602,11 @@ export class RoomState {
   handleBoardPost(playerId: number, textRaw: unknown, server: Server<WsData>) {
     const p = this.players.get(playerId);
     if (!p || typeof textRaw !== 'string') return;
-    const boardProp = findFurnitureById('study-chalkboard');
-    if (boardProp) {
-      const cx = boardProp.x + boardProp.w / 2;
-      const cy = boardProp.y + boardProp.h / 2;
-      if (Math.hypot(p.x - cx, p.y - cy) > 220) return;
+    const treeProp = findFurnitureById('wish-tree');
+    if (treeProp) {
+      const cx = treeProp.x + treeProp.w / 2;
+      const cy = treeProp.y + treeProp.h / 2;
+      if (Math.hypot(p.x - cx, p.y - cy) > 230) return;
     }
 
     const now = Date.now();
@@ -556,10 +621,98 @@ export class RoomState {
 
     p.lastBoardPostAt = now;
     const censored = censorText(clean);
-    this.boardNotes = [{ by: p.name, text: censored }, ...this.boardNotes].slice(0, MAX_BOARD_NOTES);
+    const noteId = this.nextBoardNoteId++;
+    this.boardNotes = [{ id: noteId, by: p.name, text: censored }, ...this.boardNotes].slice(0, MAX_BOARD_NOTES);
     server.publish(ROOM_TOPIC, JSON.stringify({ t: 'board', notes: this.boardNotes }));
     const filteredTag = censored !== clean ? ' [filtered]' : '';
-    gameLog.log('BOARD', `#${p.id} ${p.name} pinned note: ${censored}${filteredTag}`);
+    gameLog.log('BOARD', `#${p.id} ${p.name} hung wish #${noteId}: ${censored}${filteredTag}`);
+  }
+
+  handleBoardDelete(noteIdRaw: unknown, server: Server<WsData>) {
+    const noteId = Number(noteIdRaw);
+    if (!Number.isFinite(noteId)) return;
+    const idx = this.boardNotes.findIndex((n) => n.id === noteId);
+    if (idx === -1) return;
+    const [removed] = this.boardNotes.splice(idx, 1);
+    server.publish(ROOM_TOPIC, JSON.stringify({ t: 'board', notes: this.boardNotes }));
+    gameLog.log('BOARD', `Projector admin removed wish #${removed.id} (by ${removed.by})`);
+  }
+
+  handlePropFx(playerId: number, propIdRaw: unknown, server: Server<WsData>) {
+    const p = this.players.get(playerId);
+    if (!p || typeof propIdRaw !== 'string') return;
+    const prop = findFurnitureById(propIdRaw);
+    if (!prop?.action) return;
+
+    const cx = Math.max(prop.x, Math.min(p.x, prop.x + prop.w));
+    const cy = Math.max(prop.colY, Math.min(p.y, prop.colY + prop.colH));
+    if (Math.hypot(p.x - cx, p.y - cy) > 170) return;
+
+    const now = Date.now();
+    const playerElapsed = now - p.lastPropFxAt;
+    if (playerElapsed < PROP_FX_COOLDOWN_MS) {
+      if (p.ws && p.ws.readyState === 1) {
+        p.ws.send(JSON.stringify({ t: 'prop_fx_cd', remainMs: PROP_FX_COOLDOWN_MS - playerElapsed }));
+      }
+      return;
+    }
+
+    const propElapsed = now - (this.propLastUsedAt.get(prop.id) ?? 0);
+    if (propElapsed < PROP_GLOBAL_COOLDOWN_MS) {
+      if (p.ws && p.ws.readyState === 1) {
+        p.ws.send(JSON.stringify({ t: 'prop_fx_cd', remainMs: PROP_GLOBAL_COOLDOWN_MS - propElapsed }));
+      }
+      return;
+    }
+
+    const kind = prop.action.kind;
+    let note: string | undefined;
+    let extra: number | undefined;
+
+    if (kind === 'gacha') {
+      const isRare = Math.random() < 0.14;
+      const itemId: HoldableItemId = isRare ? 'golden_cup' : pickRandom(GACHA_COMMON_POOL);
+      const item = ITEM_REGISTRY[itemId];
+      p.heldItem = item.index;
+      p.dirty = true;
+      extra = isRare ? 1 : 0;
+      note = isRare ? item.pickupToast : `🎰 Sürpriz: ${item.icon} ${item.name} çıktı!`;
+    } else if (kind === 'play_jukebox') {
+      extra = this.jukeboxTrackIdx % JUKEBOX_TRACKS.length;
+      note = JUKEBOX_TRACKS[extra];
+      this.jukeboxTrackIdx += 1;
+    } else if (kind === 'play_arcade') {
+      const score = 1200 + Math.floor(Math.random() * 880) * 10;
+      note = `🕹️ YENİ REKOR: ${score} PUAN!`;
+    } else if (kind === 'take_photo' || kind === 'photo_arch') {
+      note = kind === 'photo_arch' ? '📸 Neon kemerde efsane kare!' : '📸 Polaroid flaş patladı!';
+    } else if (kind === 'warm_firepit') {
+      note = '🔥 Teras ateşi harlandı!';
+    } else if (kind === 'play_tavla') {
+      note = pickRandom(TAVLA_QUOTES);
+    } else if (kind === 'play_darts') {
+      note = pickRandom(DART_QUOTES);
+    } else if (kind === 'play_pool') {
+      note = pickRandom(POOL_QUOTES);
+    } else if (kind === 'play_foosball') {
+      note = pickRandom(FOOSBALL_QUOTES);
+    } else if (kind === 'gift_box') {
+      note = pickRandom(GIFT_QUOTES);
+    } else if (kind === 'admire_view') {
+      note = pickRandom(VISTA_QUOTES);
+    } else if (kind === 'enlighten_snail') {
+      note = '✨ Parazitlerinden arındı!';
+    } else {
+      return;
+    }
+
+    p.lastPropFxAt = now;
+    this.propLastUsedAt.set(prop.id, now);
+    server.publish(
+      ROOM_TOPIC,
+      JSON.stringify({ t: 'prop_fx', id: p.id, by: p.name, propId: prop.id, kind, note, extra })
+    );
+    gameLog.log('EVENT', `#${p.id} ${p.name} used ${prop.id} (${kind})${note ? ` -> ${note}` : ''}`);
   }
 
   handleChat(playerId: number, textRaw: unknown, server: Server<WsData>) {

@@ -38,4 +38,8 @@ export class ScreenNet {
   kickPlayer(id: number) {
     this.client.sendJson({ t: 'kick', id });
   }
+
+  deleteBoardNote(id: number) {
+    this.client.sendJson({ t: 'board_delete', id });
+  }
 }

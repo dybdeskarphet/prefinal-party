@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { createGameLogger } from '../src/server/logger';
+import { RoomState, type WsData } from '../src/server/roomState';
 import { getItemIndex } from '../src/shared/items';
 import { decodeBinaryTick, type ServerJsonMessage } from '../src/shared/protocol';
 import { LANDMARKS } from '../src/shared/roomMap';
@@ -175,7 +176,8 @@ describe('server end-to-end integration', () => {
         if (welcome.t !== 'welcome') throw new Error('Expected welcome');
         savedToken = welcome.token;
         expect(savedToken.length).toBeGreaterThan(8);
-        expect(welcome.boardNotes?.length).toBeGreaterThanOrEqual(2);
+        // New Year Wish Tree starts completely empty!
+        expect(welcome.boardNotes).toEqual([]);
 
         // Heartbeat ping -> pong
         player.ws.send(JSON.stringify({ t: 'ping' }));
@@ -224,6 +226,26 @@ describe('server end-to-end integration', () => {
         const beatCd = await player.nextJson((m) => m.t === 'beat_cd');
         if (beatCd.t !== 'beat_cd') throw new Error('Expected beat_cd');
         expect(beatCd.remainMs).toBeGreaterThan(0);
+
+        // Walk north-west toward Disco Switch (715, 282) and trigger global disco theme switch
+        const discoDeadline = Date.now() + 4000;
+        while (Math.hypot(xNow - LANDMARKS.discoSwitchX, yNow - LANDMARKS.discoSwitchY) > 150 && Date.now() < discoDeadline) {
+          const dx = Math.abs(xNow - LANDMARKS.discoSwitchX) > 20 ? (xNow > LANDMARKS.discoSwitchX ? -1 : 1) : 0;
+          const dy = yNow > 340 ? -1 : 0;
+          player.ws.send(JSON.stringify({ t: 'in', dx, dy }));
+          const t = await player.nextBinary();
+          const selfTick = t?.moved.find((m) => m.id === welcome.id);
+          if (selfTick) {
+            xNow = selfTick.x;
+            yNow = selfTick.y;
+          }
+        }
+        player.ws.send(JSON.stringify({ t: 'in', dx: 0, dy: 0 }));
+        expect(Math.hypot(xNow - LANDMARKS.discoSwitchX, yNow - LANDMARKS.discoSwitchY)).toBeLessThanOrEqual(150);
+        player.ws.send(JSON.stringify({ t: 'disco' }));
+        const discoMsg = await player.nextJson((m) => m.t === 'disco');
+        if (discoMsg.t !== 'disco') throw new Error('Expected disco');
+        expect(discoMsg.theme).toBe(1);
       } finally {
         player.close();
       }
@@ -259,5 +281,58 @@ describe('server end-to-end integration', () => {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  test('Wish Tree starts empty, filters wishes, allows /screen deletion, and enforces prop_fx cooldown', () => {
+    const state = new RoomState();
+    const published: string[] = [];
+    const sent: string[] = [];
+    const fakeServer = {
+      publish: (_topic: string, data: string | Uint8Array) => {
+        if (typeof data === 'string') published.push(data);
+      },
+    } as unknown as import('bun').Server<WsData>;
+    const fakeWs = {
+      data: { role: null, playerId: null, screenAuthed: false } as WsData,
+      readyState: 1,
+      subscribe: () => {},
+      unsubscribe: () => {},
+      send: (s: string) => sent.push(s),
+      close: () => {},
+    } as unknown as import('bun').ServerWebSocket<WsData>;
+
+    state.handlePlayerJoin(fakeWs, { name: 'Dilekci', captcha: 'EM' });
+    const welcome = JSON.parse(sent[0]) as { t: string; id: number; boardNotes: unknown[] };
+    expect(welcome.boardNotes).toEqual([]);
+
+    // Place player right beside wish-tree (186, 392) and hang a censored wish
+    const p = (state as unknown as { players: Map<number, { x: number; y: number }> }).players.get(welcome.id)!;
+    p.x = 186;
+    p.y = 392;
+    state.handleBoardPost(welcome.id, '2026 harika geçsin amk!', fakeServer);
+    const boardAdd = JSON.parse(published.at(-1)!) as { t: string; notes: { id: number; by: string; text: string }[] };
+    expect(boardAdd.t).toBe('board');
+    expect(boardAdd.notes.length).toBe(1);
+    expect(boardAdd.notes[0].text).toBe('2026 harika geçsin ***!');
+
+    // Screen admin deletes that wish
+    state.handleBoardDelete(boardAdd.notes[0].id, fakeServer);
+    const boardAfterDel = JSON.parse(published.at(-1)!) as { t: string; notes: unknown[] };
+    expect(boardAfterDel.notes).toEqual([]);
+
+    // Place player beside jukebox (560, 310), trigger synced prop_fx, then verify cooldown on immediate retry
+    p.x = 560;
+    p.y = 310;
+    state.handlePropFx(welcome.id, 'jukebox', fakeServer);
+    const fxMsg = JSON.parse(published.at(-1)!) as { t: string; propId: string; kind: string };
+    expect(fxMsg.t).toBe('prop_fx');
+    expect(fxMsg.propId).toBe('jukebox');
+    expect(fxMsg.kind).toBe('play_jukebox');
+
+    sent.length = 0;
+    state.handlePropFx(welcome.id, 'jukebox', fakeServer);
+    const cdMsg = JSON.parse(sent[0]) as { t: string; remainMs: number };
+    expect(cdMsg.t).toBe('prop_fx_cd');
+    expect(cdMsg.remainMs).toBeGreaterThan(0);
   });
 });
