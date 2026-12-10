@@ -9,6 +9,14 @@ import {
 } from '../../shared/constants';
 import type { DecodedBinaryTick } from '../../shared/protocol';
 import {
+  HALAY_CENTER,
+  HALAY_EXIT,
+  computeHalayPose,
+  getHalayRadii,
+  isInHalayZone,
+  type HalayState,
+} from '../../shared/halay';
+import {
   FURNITURE,
   findFurnitureById,
   findNearbyInteractiveProp,
@@ -49,6 +57,11 @@ export class PixiWorld {
   private lastOptimisticEmote: { e: EmoteId; at: number } | null = null;
   private seytanTripUntil = 0;
   private nextSeytanSparkleAt = 0;
+  private halayMembers: number[] = [];
+  private halayMemberIndex = new Map<number, number>();
+  private halayOriginElapsed = 0;
+  private localInHalayZone = false;
+  private lastHalayUiSig = '';
   private elapsed = 0;
 
   onCountChange?: (count: number) => void;
@@ -56,6 +69,7 @@ export class PixiWorld {
   onNearbyPropChange?: (prop: FurnitureItem | null) => void;
   onPropSpriteClick?: (prop: FurnitureItem) => void;
   onLocalHeldItemChange?: (heldItem: number) => void;
+  onHalayUiChange?: (state: { inHalay: boolean; inZone: boolean; count: number }) => void;
 
   constructor(mode: 'full' | 'follow') {
     this.mode = mode;
@@ -227,6 +241,66 @@ export class PixiWorld {
     this.lighting.setWishCount(count);
   }
 
+  isLocalInHalay(): boolean {
+    return this.localId != null && this.halayMemberIndex.has(this.localId);
+  }
+
+  setHalayState(halay: HalayState, withSfx = false, action?: 'start' | 'join' | 'leave') {
+    const prevSet = new Set(this.halayMembers);
+    this.halayMembers = [...halay.members];
+    this.halayMemberIndex.clear();
+    for (let i = 0; i < this.halayMembers.length; i++) {
+      this.halayMemberIndex.set(this.halayMembers[i], i);
+    }
+
+    if (this.halayMembers.length > 0) {
+      this.halayOriginElapsed = this.elapsed - halay.elapsedMs / 1000;
+    }
+
+    // Clear halay flag for anyone who left and snap them cleanly to the fixed exit point
+    for (const prevId of prevSet) {
+      if (!this.halayMemberIndex.has(prevId)) {
+        const actor = this.actors.get(prevId);
+        if (actor) {
+          actor.inHalay = false;
+          actor.halayLeader = false;
+          actor.moving = false;
+          actor.dir = 0;
+          actor.sx = HALAY_EXIT.x;
+          actor.sy = HALAY_EXIT.y;
+          actor.rx = HALAY_EXIT.x;
+          actor.ry = HALAY_EXIT.y;
+          if (prevId === this.localId) {
+            this.overlays.showActionStatus(actor, '*halaydan çıkar*', this.elapsed);
+          }
+        }
+      }
+    }
+
+    if (this.isLocalInHalay()) {
+      this.localDx = 0;
+      this.localDy = 0;
+    }
+
+    if (withSfx && (action === 'start' || action === 'join')) {
+      sfx.playHalayJoin();
+      this.lighting.spawnBurst(HALAY_CENTER.x, HALAY_CENTER.y, [0xffd166, 0xff4d8d, 0x38e8ff, 0xfff8db], 18);
+    }
+
+    this.emitHalayUiState();
+  }
+
+  private emitHalayUiState() {
+    const inHalay = this.isLocalInHalay();
+    const inZone = inHalay || this.localInHalayZone;
+    const count = this.halayMembers.length;
+    const sig = `${inHalay ? 1 : 0}:${inZone ? 1 : 0}:${count}`;
+    if (sig !== this.lastHalayUiSig) {
+      this.lastHalayUiSig = sig;
+      this.onHalayUiChange?.({ inHalay, inZone, count });
+    }
+  }
+
   triggerGlobalBeatDrop() {
     sfx.playBeatDrop();
     this.lighting.triggerBeatDrop(this.elapsed);
@@ -345,6 +419,11 @@ export class PixiWorld {
   }
 
   setLocalInput(dx: number, dy: number) {
+    if (this.isLocalInHalay()) {
+      this.localDx = 0;
+      this.localDy = 0;
+      return;
+    }
     this.localDx = dx;
     this.localDy = dy;
     if (this.localId == null) return;
@@ -370,6 +449,7 @@ export class PixiWorld {
     }
     this.actors.clear();
     this.localId = localId;
+    this.lastHalayUiSig = '';
 
     for (const p of list) {
       const actor = new CharacterActor(p, p.id === localId, this.atlas, this.sharedActorTex);
@@ -437,7 +517,7 @@ export class PixiWorld {
         actor.heldItem = m.heldItem;
         if (actor.id === this.localId) this.onLocalHeldItemChange?.(m.heldItem);
       }
-      if (actor.id !== this.localId || (this.localDx === 0 && this.localDy === 0)) {
+      if (!this.halayMemberIndex.has(m.id) && (actor.id !== this.localId || (this.localDx === 0 && this.localDy === 0))) {
         actor.dir = m.dir;
         actor.moving = m.moving;
       }
@@ -498,8 +578,39 @@ export class PixiWorld {
   private tick(dt: number) {
     const t = this.elapsed;
     const remoteLerp = 1 - Math.exp(-16 * dt);
+    const halayCount = this.halayMembers.length;
+    const halayElapsed = halayCount > 0 ? Math.max(0, t - this.halayOriginElapsed) : 0;
+    const halaySnapLerp = 1 - Math.exp(-18 * dt);
 
     for (const actor of this.actors.values()) {
+      const halayIdx = this.halayMemberIndex.get(actor.id);
+      if (halayIdx !== undefined && halayCount > 0) {
+        const pose = computeHalayPose(halayIdx, halayCount, halayElapsed);
+        actor.inHalay = true;
+        if (Math.hypot(pose.x - actor.rx, pose.y - actor.ry) < 8) {
+          actor.rx = pose.x;
+          actor.ry = pose.y;
+        } else {
+          actor.rx += (pose.x - actor.rx) * halaySnapLerp;
+          actor.ry += (pose.y - actor.ry) * halaySnapLerp;
+        }
+        actor.sx = pose.x;
+        actor.sy = pose.y;
+        actor.dir = pose.dir;
+        actor.moving = true;
+        actor.halayStep = pose.step;
+        actor.halayBounce = pose.bounce;
+        actor.halaySwayX = pose.swayX;
+        actor.halayLeader = pose.isLeader;
+        actor.halayBeatPhase = pose.beatPhase;
+        continue;
+      }
+
+      if (actor.inHalay) {
+        actor.inHalay = false;
+        actor.halayLeader = false;
+      }
+
       if (actor.id === this.localId) {
         if (this.localDx !== 0 || this.localDy !== 0) {
           const pred = stepPlayerMovement(actor.rx, actor.ry, this.localDx, this.localDy, dt);
@@ -523,21 +634,40 @@ export class PixiWorld {
       }
     }
 
+    // Update floor halay guide ring + shoulder links
+    if (halayCount > 0) {
+      const { rx, ry } = getHalayRadii(halayCount);
+      const orderedPos: { x: number; y: number }[] = [];
+      for (let i = 0; i < halayCount; i++) {
+        const a = this.actors.get(this.halayMembers[i]);
+        if (a) orderedPos.push({ x: a.rx, y: a.ry });
+      }
+      this.lighting.updateHalayVisuals(t, orderedPos, rx, ry);
+    } else {
+      this.lighting.updateHalayVisuals(t, [], 0, 0);
+    }
+
     // Proximity checks for local player (10 Hz)
     const me = this.localId != null ? this.actors.get(this.localId) ?? null : null;
     if (me && t >= this.nextProximityCheckAt) {
       this.nextProximityCheckAt = t + 0.1;
+      const meInHalay = this.isLocalInHalay();
+      this.localInHalayZone = meInHalay || isInHalayZone(me.rx, me.ry);
+      this.emitHalayUiState();
+
       let nearest: CharacterActor | null = null;
-      let bestSq = INTERACT_RANGE * INTERACT_RANGE;
-      for (const other of this.actors.values()) {
-        if (other.id === this.localId) continue;
-        const dSq = (other.rx - me.rx) ** 2 + (other.ry - me.ry) ** 2;
-        if (dSq <= bestSq) {
-          bestSq = dSq;
-          nearest = other;
+      if (!meInHalay) {
+        let bestSq = INTERACT_RANGE * INTERACT_RANGE;
+        for (const other of this.actors.values()) {
+          if (other.id === this.localId) continue;
+          const dSq = (other.rx - me.rx) ** 2 + (other.ry - me.ry) ** 2;
+          if (dSq <= bestSq) {
+            bestSq = dSq;
+            nearest = other;
+          }
         }
       }
-      const nearProp = findNearbyInteractiveProp(me.rx, me.ry);
+      const nearProp = meInHalay ? null : findNearbyInteractiveProp(me.rx, me.ry);
 
       const nextPlayerId = nearest ? nearest.id : null;
       if (nextPlayerId !== this.nearbyTargetId) {

@@ -83,6 +83,14 @@ export class PlayerNet {
     this.client.sendJson({ t: 'karaoke' });
   }
 
+  sendHalayJoin() {
+    this.client.sendJson({ t: 'halay_join' });
+  }
+
+  sendHalayLeave() {
+    this.client.sendJson({ t: 'halay_leave' });
+  }
+
   sendPropFx(propId: string) {
     this.client.sendJson({ t: 'prop_fx', propId });
   }

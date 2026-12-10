@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { ROOM_HEIGHT, ROOM_WIDTH } from '../../shared/constants';
+import { HALAY_CENTER } from '../../shared/halay';
 import { DANCE_FLOOR, FURNITURE, LANDMARKS } from '../../shared/roomMap';
 import { DanceFloorShader } from './DanceFloorShader';
 import { ParticlePool, heartPoint } from './ParticlePool';
@@ -46,9 +47,12 @@ export class LightingFX {
   private vistaGfx = new Graphics();
   private fairyGfx = new Graphics();
   private wishTreeGfx = new Graphics();
+  private halayFloorGfx = new Graphics();
+  private halayLinkGfx = new Graphics();
   private stageFxGfx = new Graphics();
   private flashGfx = new Graphics();
   private wishCount = 0;
+  private halayWasActive = false;
   private spotlights: Sprite[] = [];
   private ambientGlows: { sp: Sprite; baseAlpha: number; freq: number; phase: number }[] = [];
   private glowTex: Texture;
@@ -74,6 +78,7 @@ export class LightingFX {
     this.particles = new ParticlePool(260);
     this.particleLayer = this.particles.layer;
     this.danceFloor = new DanceFloorShader(this.floorLayer);
+    this.floorLayer.addChild(this.halayFloorGfx);
 
     const spotColors = [0xff4d8d, 0x38e8ff, 0xb56cff, 0xffd166, 0x2ee6a6];
     for (let i = 0; i < 5; i++) {
@@ -125,6 +130,7 @@ export class LightingFX {
     this.overlayLayer.addChild(this.heartWaveGfx);
     this.overlayLayer.addChild(this.fairyGfx);
     this.overlayLayer.addChild(this.wishTreeGfx);
+    this.overlayLayer.addChild(this.halayLinkGfx);
     this.overlayLayer.addChild(this.stageFxGfx);
     this.overlayLayer.addChild(this.flashGfx);
   }
@@ -217,6 +223,53 @@ export class LightingFX {
 
   spawnBurst(x: number, y: number, colors?: readonly number[], count = 10) {
     this.particles.spawnBurst(x, y, colors, count);
+  }
+
+  updateHalayVisuals(t: number, positions: readonly { x: number; y: number }[], rx: number, ry: number) {
+    const active = positions.length > 0;
+    if (!active) {
+      if (this.halayWasActive) {
+        this.halayFloorGfx.clear();
+        this.halayLinkGfx.clear();
+        this.halayWasActive = false;
+      }
+      return;
+    }
+    this.halayWasActive = true;
+    const pulse = 0.65 + 0.35 * Math.sin(t * 5.2);
+
+    // Glowing golden-pink track ring on the dance floor
+    const fg = this.halayFloorGfx;
+    fg.clear();
+    fg.ellipse(HALAY_CENTER.x, HALAY_CENTER.y, rx, ry)
+      .stroke({ color: 0xffd166, width: 2.5, alpha: 0.42 + 0.25 * pulse })
+      .ellipse(HALAY_CENTER.x, HALAY_CENTER.y, rx + 7, ry + 4)
+      .stroke({ color: 0xff4d8d, width: 1.5, alpha: 0.22 + 0.18 * pulse });
+
+    // Glowing shoulder/hand-link chain between adjacent dancers in the halay
+    const lg = this.halayLinkGfx;
+    lg.clear();
+    if (positions.length >= 2) {
+      const shoulderY = -17;
+      for (let i = 0; i < positions.length - 1; i++) {
+        const a = positions[i];
+        const b = positions[i + 1];
+        if (Math.hypot(b.x - a.x, b.y - a.y) > 72) continue;
+        lg.moveTo(a.x, a.y + shoulderY)
+          .lineTo(b.x, b.y + shoulderY)
+          .stroke({ color: i === 0 ? 0xffd166 : 0xff85c0, width: 2.2, alpha: 0.52 });
+      }
+      // Close the loop visually when the halay chain wraps all the way around
+      if (positions.length >= 6) {
+        const first = positions[0];
+        const last = positions[positions.length - 1];
+        if (Math.hypot(first.x - last.x, first.y - last.y) <= 48) {
+          lg.moveTo(last.x, last.y + shoulderY)
+            .lineTo(first.x, first.y + shoulderY)
+            .stroke({ color: 0xffd166, width: 2.2, alpha: 0.48 });
+        }
+      }
+    }
   }
 
   update(t: number, dt: number) {

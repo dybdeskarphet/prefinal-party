@@ -205,6 +205,14 @@ class SoundFX {
     });
   }
 
+  playHalayJoin() {
+    // Festive darbuka beat + zurna-style upbeat folk flourish
+    this.zzfx(0.22, 140, 0.003, 0.05, 0.11, 'sine', -0.9);
+    setTimeout(() => this.zzfx(0.16, 587.33, 0.004, 0.05, 0.12, 'triangle', 0.3), 65);
+    setTimeout(() => this.zzfx(0.16, 659.25, 0.004, 0.05, 0.12, 'triangle', 0.3), 140);
+    setTimeout(() => this.zzfx(0.18, 783.99, 0.004, 0.07, 0.18, 'triangle', 0.5), 215);
+  }
+
   playEnlightenment() {
     // Serene ascending radiant major-9th harmonic chime
     this.zzfx(0.15, 523.25, 0.02, 0.15, 0.45, 'sine', 0.08);

@@ -147,10 +147,14 @@ export class PlayerInput {
     });
 
     window.addEventListener('blur', () => {
-      this.keysDown.clear();
-      this.pointerId = null;
-      this.knobEl.classList.remove('dragging');
-      this.setDirection(0, 0, 0, 0);
+      this.reset();
     });
+  }
+
+  reset() {
+    this.keysDown.clear();
+    this.pointerId = null;
+    this.knobEl.classList.remove('dragging');
+    this.setDirection(0, 0, 0, 0);
   }
 }

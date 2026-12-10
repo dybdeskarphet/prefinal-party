@@ -59,6 +59,7 @@ async function bootstrap() {
         if (typeof msg.discoTheme === 'number') world.setDiscoTheme(msg.discoTheme, false);
         boardNotes = msg.boardNotes ?? [];
         world.setWishCount(boardNotes.length);
+        if (msg.halay) world.setHalayState(msg.halay, false);
         if (!modDrawer.classList.contains('hidden')) renderWishList();
       } else if (msg.t === 'ev') {
         world.applyControlEvent(msg);
@@ -74,6 +75,13 @@ async function bootstrap() {
       } else if (msg.t === 'karaoke') {
         world.triggerGlobalKaraoke(msg.id);
         showScreenToast(`*${msg.by} karaoke söyler*`);
+      } else if (msg.t === 'halay') {
+        world.setHalayState({ members: msg.members, elapsedMs: msg.elapsedMs }, true, msg.action);
+        if (msg.action === 'start' && msg.by) {
+          showScreenToast(`*${msg.by} halay başlatır*`);
+        } else if (msg.action === 'join' && msg.by) {
+          showScreenToast(`*${msg.by} halaya katılır*`);
+        }
       } else if (msg.t === 'prop_fx') {
         world.triggerSyncedPropFX(msg.id, msg.propId, msg.kind, msg.note, msg.extra ?? 0);
         if (msg.kind === 'manifest_snap') {

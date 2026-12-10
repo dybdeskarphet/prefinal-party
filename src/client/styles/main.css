@@ -645,6 +645,26 @@ canvas#roomCanvas {
   box-shadow: 0 0 16px rgba(255, 209, 102, 0.35);
 }
 
+.halay-btn {
+  border-color: var(--gold-hi);
+  background: linear-gradient(135deg, rgba(112, 26, 78, 0.94), rgba(74, 34, 18, 0.94));
+  color: #fff8db;
+  box-shadow: 0 0 18px rgba(255, 209, 102, 0.42);
+}
+
+.halay-btn.in-halay {
+  border-color: #ff6b8b;
+  background: rgba(96, 18, 36, 0.94);
+  color: #ffe3ea;
+  box-shadow: 0 0 18px rgba(255, 77, 141, 0.5);
+}
+
+.joystick.locked {
+  opacity: 0.32;
+  pointer-events: none;
+  filter: grayscale(0.55);
+}
+
 .local-toast {
   position: absolute;
   top: max(54px, calc(env(safe-area-inset-top) + 44px));

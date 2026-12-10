@@ -7,6 +7,7 @@ import { RoomState, type WsData } from '../src/server/roomState';
 import { getItemIndex } from '../src/shared/items';
 import { decodeBinaryTick, type ServerJsonMessage } from '../src/shared/protocol';
 import { LANDMARKS } from '../src/shared/roomMap';
+import { HALAY_CENTER, HALAY_EXIT } from '../src/shared/halay';
 
 const TEST_PORT = 39481;
 const TEST_PASS = 'test-party-secret-42';
@@ -342,5 +343,80 @@ describe('server end-to-end integration', () => {
     expect(snapMsg.t).toBe('prop_fx');
     expect(snapMsg.kind).toBe('manifest_snap');
     expect(snapMsg.note).toBe('SANA ALKIŞ YOK ANCA FINGER SNAP!');
+  });
+
+  test('single global halay enforces zone, locks movement, promotes leader, and teleports leavers to fixed exit', () => {
+    const state = new RoomState();
+    const published: string[] = [];
+    const fakeServer = {
+      publish: (_topic: string, data: string | Uint8Array) => {
+        if (typeof data === 'string') published.push(data);
+      },
+    } as unknown as import('bun').Server<WsData>;
+    const makeWs = () => {
+      const sent: string[] = [];
+      const ws = {
+        data: { role: null, playerId: null, screenAuthed: false } as WsData,
+        readyState: 1,
+        subscribe: () => {},
+        unsubscribe: () => {},
+        send: (s: string) => sent.push(s),
+        close: () => {},
+      } as unknown as import('bun').ServerWebSocket<WsData>;
+      return { ws, sent };
+    };
+
+    const a = makeWs();
+    const b = makeWs();
+    state.handlePlayerJoin(a.ws, { name: 'HalayBasi', captcha: 'EM' });
+    state.handlePlayerJoin(b.ws, { name: 'Halayci', captcha: 'EM' });
+    const idA = (JSON.parse(a.sent[0]) as { id: number }).id;
+    const idB = (JSON.parse(b.sent[0]) as { id: number }).id;
+
+    const players = (state as unknown as { players: Map<number, { x: number; y: number; dx: number; dy: number }> })
+      .players;
+    const pA = players.get(idA)!;
+    const pB = players.get(idB)!;
+
+    // Outside the halay zone -> cannot start
+    pA.x = 200;
+    pA.y = 400;
+    state.handleHalayJoin(idA, fakeServer);
+    expect(state.getHalayState().members).toEqual([]);
+
+    // Player A steps onto the dance floor and starts the single global halay
+    pA.x = HALAY_CENTER.x;
+    pA.y = HALAY_CENTER.y;
+    state.handleHalayJoin(idA, fakeServer);
+    const startMsg = JSON.parse(published.at(-1)!) as { t: string; members: number[]; action: string };
+    expect(startMsg.t).toBe('halay');
+    expect(startMsg.action).toBe('start');
+    expect(startMsg.members).toEqual([idA]);
+
+    // Player B steps onto the dance floor and joins the existing halay ring
+    pB.x = HALAY_CENTER.x + 40;
+    pB.y = HALAY_CENTER.y;
+    state.handleHalayJoin(idB, fakeServer);
+    const joinMsg = JSON.parse(published.at(-1)!) as { t: string; members: number[]; action: string };
+    expect(joinMsg.action).toBe('join');
+    expect(joinMsg.members).toEqual([idA, idB]);
+
+    // Movement input is locked while in halay
+    state.handleInput(idA, 1, 0);
+    state.stepSimulation();
+    expect(pA.dx).toBe(0);
+    expect(pA.x).toBe(HALAY_CENTER.x);
+
+    // Leader leaves -> teleports to fixed HALAY_EXIT and Player B becomes leader
+    state.handleHalayLeave(idA, fakeServer);
+    expect(pA.x).toBe(HALAY_EXIT.x);
+    expect(pA.y).toBe(HALAY_EXIT.y);
+    expect(state.getHalayState().members).toEqual([idB]);
+
+    // Last dancer leaves -> teleports to fixed HALAY_EXIT and halay ends cleanly
+    state.handleHalayLeave(idB, fakeServer);
+    expect(pB.x).toBe(HALAY_EXIT.x);
+    expect(pB.y).toBe(HALAY_EXIT.y);
+    expect(state.getHalayState().members).toEqual([]);
   });
 });

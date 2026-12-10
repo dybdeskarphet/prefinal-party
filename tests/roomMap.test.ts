@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { HELD_ITEMS, ITEM_REGISTRY, getItemByIndex, getItemIndex } from '../src/shared/items';
+import { HALAY_CENTER, HALAY_EXIT, computeHalayPose, isInHalayZone } from '../src/shared/halay';
 import {
   DANCE_FLOOR,
   FURNITURE,
@@ -153,5 +154,22 @@ describe('roomMap collision, seats, and interactive props', () => {
     const dStraight = Math.hypot(straight.x - startX, straight.y - startY);
     const dDiag = Math.hypot(diag.x - startX, diag.y - startY);
     expect(Math.abs(dStraight - dDiag)).toBeLessThan(0.05);
+  });
+
+  test('halay geometry stays inside dance floor and fixed exit point is walkable', () => {
+    expect(isInHalayZone(HALAY_CENTER.x, HALAY_CENTER.y)).toBe(true);
+    expect(isInHalayZone(HALAY_EXIT.x, HALAY_EXIT.y)).toBe(false);
+    expect(collidesWithFurniture(HALAY_EXIT.x, HALAY_EXIT.y)).toBe(false);
+
+    for (const count of [1, 4, 16, 48]) {
+      for (let i = 0; i < count; i++) {
+        const pose = computeHalayPose(i, count, 3.25);
+        expect(pose.x).toBeGreaterThanOrEqual(DANCE_FLOOR.x);
+        expect(pose.x).toBeLessThanOrEqual(DANCE_FLOOR.x + DANCE_FLOOR.w);
+        expect(pose.y).toBeGreaterThanOrEqual(DANCE_FLOOR.y);
+        expect(pose.y).toBeLessThanOrEqual(DANCE_FLOOR.y + DANCE_FLOOR.h);
+        expect(pose.isLeader).toBe(i === 0);
+      }
+    }
   });
 });

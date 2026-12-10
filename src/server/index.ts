@@ -196,6 +196,10 @@ const server = Bun.serve<WsData>({
         room.handleDiscoTheme(pid, server);
       } else if (msg.t === 'karaoke') {
         room.handleKaraoke(pid, server);
+      } else if (msg.t === 'halay_join') {
+        room.handleHalayJoin(pid, server);
+      } else if (msg.t === 'halay_leave') {
+        room.handleHalayLeave(pid, server);
       } else if (msg.t === 'prop_fx') {
         room.handlePropFx(pid, msg.propId, server);
       } else if (msg.t === 'board_post') {

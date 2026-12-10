@@ -24,6 +24,7 @@ export interface PlayerUICallbacks {
   onInteract: (targetId: number) => void;
   onPropAction: (prop: FurnitureItem) => void;
   onConsumeHeldItem: () => void;
+  onHalayToggle: () => void;
   onChat: (text: string) => void;
   onBoardPost: (text: string) => void;
 }
@@ -41,6 +42,8 @@ export class PlayerUI {
   readonly interactBtn = document.getElementById('interactBtn') as HTMLButtonElement;
   readonly propBtn = document.getElementById('propBtn') as HTMLButtonElement;
   readonly consumeBtn = document.getElementById('consumeBtn') as HTMLButtonElement;
+  readonly halayBtn = document.getElementById('halayBtn') as HTMLButtonElement;
+  readonly dpad = document.getElementById('dpad') as HTMLElement;
   readonly drinkPicker = document.getElementById('drinkPicker') as HTMLElement;
   readonly seytanFx = document.getElementById('seytanFx') as HTMLElement;
   readonly roomCanvas = document.getElementById('roomCanvas') as HTMLCanvasElement;
@@ -230,6 +233,7 @@ export class PlayerUI {
     this.interactBtn.addEventListener('click', () => this.triggerInteract());
     this.propBtn.addEventListener('click', () => this.triggerPropAction());
     this.consumeBtn.addEventListener('click', () => this.cb.onConsumeHeldItem());
+    this.halayBtn.addEventListener('click', () => this.cb.onHalayToggle());
     this.enlightenPopup.addEventListener('click', () => {
       this.enlightenPopup.classList.add('hidden');
     });
@@ -405,6 +409,24 @@ export class PlayerUI {
     }
     this.consumeBtn.textContent = `${item.icon} ${item.name} ${item.useVerb}`;
     this.consumeBtn.classList.remove('hidden');
+  }
+
+  setHalayState(state: { inHalay: boolean; inZone: boolean; count: number }) {
+    this.dpad.classList.toggle('locked', state.inHalay);
+    if (state.inHalay) {
+      this.closeDrinkPicker();
+      this.halayBtn.textContent = 'Halaydan Çık';
+      this.halayBtn.classList.add('in-halay');
+      this.halayBtn.classList.remove('hidden');
+      return;
+    }
+    this.halayBtn.classList.remove('in-halay');
+    if (state.inZone) {
+      this.halayBtn.textContent = state.count > 0 ? `Halaya Katıl (${state.count})` : 'Halay Başlat';
+      this.halayBtn.classList.remove('hidden');
+    } else {
+      this.halayBtn.classList.add('hidden');
+    }
   }
 
   private triggerEmote(emote: EmoteId) {

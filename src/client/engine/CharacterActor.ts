@@ -49,10 +49,17 @@ export class CharacterActor {
   heldItem: number;
   hopUntil = 0;
   enlightenUntil = 0;
+  inHalay = false;
+  halayStep = 0;
+  halayBounce = 0;
+  halaySwayX = 0;
+  halayLeader = false;
+  halayBeatPhase = 0;
 
   readonly root = new Container();
   private bodyGroup = new Container();
   private enlightenGfx: Graphics | null = null;
+  private mendilGfx: Graphics | null = null;
   private ringSp: Sprite;
   private shadowSp: Sprite;
   private bodySprite = new Sprite();
@@ -161,12 +168,14 @@ export class CharacterActor {
     }
 
     const onDance = this.cachedOnDance;
-    const seatHit = this.cachedSeatHit;
-    const step = this.moving
-      ? [0, 1, 0, 2][Math.floor(t * 9 + this.id) % 4]
-      : onDance && !seatHit
-        ? [0, 1, 0, 2][Math.floor(t * 4.5 + this.id) % 4]
-        : 0;
+    const seatHit = this.inHalay ? null : this.cachedSeatHit;
+    const step = this.inHalay
+      ? this.halayStep
+      : this.moving
+        ? [0, 1, 0, 2][Math.floor(t * 9 + this.id) % 4]
+        : onDance && !seatHit
+          ? [0, 1, 0, 2][Math.floor(t * 4.5 + this.id) % 4]
+          : 0;
 
     const frameSig = (this.styleVer << 10) | ((this.heldItem & 0x0f) << 6) | ((this.dir & 0x03) << 4) | (step & 0x0f);
     if (frameSig !== this.lastFrameSig && this.baked) {
@@ -184,15 +193,48 @@ export class CharacterActor {
     }
 
     const enlightened = this.enlightenUntil > t;
-    const danceBounce = !seatHit && onDance && !this.moving ? Math.abs(Math.sin(t * 7.2 + this.id * 0.7)) * 2.8 : 0;
+    const danceBounce = this.inHalay
+      ? this.halayBounce
+      : !seatHit && onDance && !this.moving
+        ? Math.abs(Math.sin(t * 7.2 + this.id * 0.7)) * 2.8
+        : 0;
     const hopOffset = this.hopUntil > t ? Math.sin(((this.hopUntil - t) / 0.42) * Math.PI) * 8 : 0;
     const enlightenLift = enlightened ? 3.5 + Math.sin(t * 4.5) * 2.2 : 0;
     const sitDrop = seatHit ? seatHit.seat.sitDrop : 0;
+    this.bodyGroup.x = this.inHalay ? Math.round(this.halaySwayX) : 0;
     this.bodyGroup.y = Math.round(sitDrop - danceBounce - hopOffset - enlightenLift);
     this.shadowSp.visible = !seatHit;
     this.shadowSp.alpha = enlightened ? 0.25 : 1;
     this.nameBg.y = -47 + this.bodyGroup.y;
     this.nameText.y = -47 + this.bodyGroup.y;
+
+    // Waving pixel-art mendil (handkerchief) for Halay Başı (leader)
+    if (this.inHalay && this.halayLeader) {
+      if (!this.mendilGfx) {
+        this.mendilGfx = new Graphics();
+        this.bodyGroup.addChild(this.mendilGfx);
+      }
+      const mg = this.mendilGfx;
+      mg.visible = true;
+      mg.clear();
+      const side = this.dir === 2 ? -1 : 1;
+      const whip = Math.sin(this.halayBeatPhase * 2);
+      const handX = side * 10;
+      const handY = -27 + Math.round(whip * 2.5);
+      const tipX = handX + side * (7 + Math.round(Math.cos(this.halayBeatPhase * 2) * 3));
+      const tipY = handY - 9 + Math.round(whip * 4);
+      // Dark pixel outline + fluttering white handkerchief with gold hem
+      mg.moveTo(handX, handY)
+        .lineTo(tipX, tipY)
+        .lineTo(tipX + side * 4, tipY + 7)
+        .lineTo(handX + side * 2, handY + 3)
+        .closePath()
+        .fill({ color: 0xfffdf5, alpha: 0.96 })
+        .stroke({ color: 0xffd166, width: 1.5, alpha: 0.95 });
+    } else if (this.mendilGfx && this.mendilGfx.visible) {
+      this.mendilGfx.clear();
+      this.mendilGfx.visible = false;
+    }
 
     if (enlightened) {
       if (!this.enlightenGfx) {

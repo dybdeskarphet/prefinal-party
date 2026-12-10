@@ -8,6 +8,7 @@ import {
   type PlayerPublic,
 } from './constants';
 
+import type { HalayState } from './halay';
 import type { PropActionKind } from './roomMap';
 
 export interface BoardNote {
@@ -37,6 +38,8 @@ export type ClientMessage =
   | { t: 'confetti' }
   | { t: 'disco' }
   | { t: 'karaoke' }
+  | { t: 'halay_join' }
+  | { t: 'halay_leave' }
   | { t: 'prop_fx'; propId: string }
   | { t: 'board_post'; text: string }
   | { t: 'chat'; text: string }
@@ -46,8 +49,24 @@ export type ClientMessage =
 // --- Server -> Client JSON Control Messages ---
 export type ServerJsonMessage =
   | { t: 'auth_error'; error: string }
-  | { t: 'snapshot'; players: PlayerPublic[]; discoTheme?: number; boardNotes?: BoardNote[]; buildId?: string }
-  | { t: 'welcome'; id: number; token: string; players: PlayerPublic[]; discoTheme?: number; boardNotes?: BoardNote[]; buildId?: string }
+  | {
+      t: 'snapshot';
+      players: PlayerPublic[];
+      discoTheme?: number;
+      boardNotes?: BoardNote[];
+      halay?: HalayState;
+      buildId?: string;
+    }
+  | {
+      t: 'welcome';
+      id: number;
+      token: string;
+      players: PlayerPublic[];
+      discoTheme?: number;
+      boardNotes?: BoardNote[];
+      halay?: HalayState;
+      buildId?: string;
+    }
   | { t: 'join_error'; field: 'captcha' | 'name' | 'general'; error: string }
   | { t: 'kicked'; reason: string }
   | { t: 'beat'; by: string }
@@ -56,6 +75,7 @@ export type ServerJsonMessage =
   | { t: 'confetti_cd'; remainMs: number }
   | { t: 'disco'; theme: number; by: string }
   | { t: 'karaoke'; id: number; by: string }
+  | { t: 'halay'; members: number[]; elapsedMs: number; by?: string; action?: 'start' | 'join' | 'leave' }
   | { t: 'prop_fx'; id: number; by: string; propId: string; kind: PropActionKind; note?: string; extra?: number }
   | { t: 'prop_fx_cd'; remainMs: number }
   | { t: 'board'; notes: BoardNote[] }

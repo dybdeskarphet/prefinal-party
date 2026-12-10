@@ -32,6 +32,7 @@ import {
   type PlayerPublic,
 } from '../shared/constants';
 import { ITEM_REGISTRY, getItemByIndex, type HoldableItemId } from '../shared/items';
+import { HALAY_CENTER, HALAY_EXIT, HALAY_MAX_MEMBERS, isInHalayZone, type HalayState } from '../shared/halay';
 import { LANDMARKS, findFurnitureById, pickBestSeat, pickSpawnPoint, stepPlayerMovement } from '../shared/roomMap';
 import {
   encodeBinaryTick,
@@ -113,6 +114,11 @@ export class RoomState {
   private propLastUsedAt = new Map<string, number>();
   // Wish Tree starts completely empty so guests hang their own New Year's wishes!
   private boardNotes: BoardNote[] = [];
+  // Single global deterministic halay ring (zero per-tick position traffic!)
+  private halayMembers: number[] = [];
+  private halaySet = new Set<number>();
+  private halayStartedAt = 0;
+  private pendingHalaySync = false;
   private players = new Map<number, PlayerInternal>();
   private tokens = new Map<string, number>(); // active token -> playerId
   // Remembers captcha-verified tokens even after idle/background disconnect so players resume seamlessly
@@ -149,9 +155,42 @@ export class RoomState {
     return out;
   }
 
+  getHalayState(): HalayState {
+    return {
+      members: [...this.halayMembers],
+      elapsedMs: this.halayMembers.length > 0 ? Math.max(0, Date.now() - this.halayStartedAt) : 0,
+    };
+  }
+
+  private removeFromHalayInternal(playerId: number, teleportExit: boolean): boolean {
+    if (!this.halaySet.has(playerId)) return false;
+    this.halaySet.delete(playerId);
+    const idx = this.halayMembers.indexOf(playerId);
+    if (idx !== -1) this.halayMembers.splice(idx, 1);
+    if (this.halayMembers.length === 0) {
+      this.halayStartedAt = 0;
+    }
+    if (teleportExit) {
+      const p = this.players.get(playerId);
+      if (p) {
+        p.x = HALAY_EXIT.x;
+        p.y = HALAY_EXIT.y;
+        p.dir = 0;
+        p.dx = 0;
+        p.dy = 0;
+        p.moving = false;
+        p.dirty = true;
+      }
+    }
+    return true;
+  }
+
   private removePlayer(id: number, forgetSession = false) {
     const p = this.players.get(id);
     if (!p) return;
+    if (this.removeFromHalayInternal(id, false)) {
+      this.pendingHalaySync = true;
+    }
     if (p.graceTimer) clearTimeout(p.graceTimer);
     if (forgetSession) {
       this.verifiedSessions.delete(p.token);
@@ -191,6 +230,7 @@ export class RoomState {
         players: this.getSnapshot(),
         discoTheme: this.discoTheme,
         boardNotes: this.boardNotes,
+        halay: this.getHalayState(),
         buildId: BUILD_ID,
       })
     );
@@ -271,6 +311,7 @@ export class RoomState {
           players: this.getSnapshot(),
           discoTheme: this.discoTheme,
           boardNotes: this.boardNotes,
+          halay: this.getHalayState(),
           buildId: BUILD_ID,
         })
       );
@@ -343,6 +384,7 @@ export class RoomState {
         players: this.getSnapshot(),
         discoTheme: this.discoTheme,
         boardNotes: this.boardNotes,
+        halay: this.getHalayState(),
         buildId: BUILD_ID,
       })
     );
@@ -355,7 +397,7 @@ export class RoomState {
 
   handleInput(playerId: number, dxRaw: unknown, dyRaw: unknown) {
     const p = this.players.get(playerId);
-    if (!p) return;
+    if (!p || this.halaySet.has(p.id)) return;
     const dx = Math.max(-1, Math.min(1, Math.round(Number(dxRaw) || 0)));
     const dy = Math.max(-1, Math.min(1, Math.round(Number(dyRaw) || 0)));
     if ((dx !== 0 || dy !== 0) && p.seatedPropId) {
@@ -384,7 +426,7 @@ export class RoomState {
 
   handleSit(playerId: number, propIdRaw: unknown) {
     const p = this.players.get(playerId);
-    if (!p || typeof propIdRaw !== 'string') return;
+    if (!p || this.halaySet.has(p.id) || typeof propIdRaw !== 'string') return;
     const prop = findFurnitureById(propIdRaw);
     if (!prop?.seats || prop.seats.length === 0) return;
     const cx = Math.max(prop.x, Math.min(p.x, prop.x + prop.w));
@@ -563,6 +605,61 @@ export class RoomState {
     gameLog.log('EVENT', `#${p.id} ${p.name} took the Karaoke mic!`);
   }
 
+  handleHalayJoin(playerId: number, server: Server<WsData>) {
+    const p = this.players.get(playerId);
+    if (!p || this.halaySet.has(p.id)) return;
+    if (!isInHalayZone(p.x, p.y)) return;
+    if (this.halayMembers.length >= HALAY_MAX_MEMBERS) return;
+
+    p.seatedPropId = null;
+    p.seatedSlot = -1;
+    p.dx = 0;
+    p.dy = 0;
+    p.moving = false;
+
+    const started = this.halayMembers.length === 0;
+    if (started) {
+      this.halayStartedAt = Date.now();
+    }
+    this.halayMembers.push(p.id);
+    this.halaySet.add(p.id);
+    p.x = HALAY_CENTER.x;
+    p.y = HALAY_CENTER.y;
+    this.pendingHalaySync = false;
+
+    server.publish(
+      ROOM_TOPIC,
+      JSON.stringify({
+        t: 'halay',
+        ...this.getHalayState(),
+        by: p.name,
+        action: started ? 'start' : 'join',
+      })
+    );
+    gameLog.log(
+      'EVENT',
+      `#${p.id} ${p.name} ${started ? 'started halay' : 'joined halay'} [count=${this.halayMembers.length}]`
+    );
+  }
+
+  handleHalayLeave(playerId: number, server: Server<WsData>) {
+    const p = this.players.get(playerId);
+    if (!p) return;
+    if (!this.removeFromHalayInternal(p.id, true)) return;
+    this.pendingHalaySync = false;
+
+    server.publish(
+      ROOM_TOPIC,
+      JSON.stringify({
+        t: 'halay',
+        ...this.getHalayState(),
+        by: p.name,
+        action: 'leave',
+      })
+    );
+    gameLog.log('EVENT', `#${p.id} ${p.name} left halay -> (${HALAY_EXIT.x}, ${HALAY_EXIT.y}) [count=${this.halayMembers.length}]`);
+  }
+
   handleBoardPost(playerId: number, textRaw: unknown, server: Server<WsData>) {
     const p = this.players.get(playerId);
     if (!p || typeof textRaw !== 'string') return;
@@ -715,6 +812,9 @@ export class RoomState {
     const p = this.players.get(ws.data.playerId);
     if (!p || p.ws !== ws) return;
 
+    if (this.removeFromHalayInternal(p.id, true)) {
+      this.pendingHalaySync = true;
+    }
     p.dx = 0;
     p.dy = 0;
     p.moving = false;
@@ -733,6 +833,7 @@ export class RoomState {
   stepSimulation() {
     const dt = 1 / SIM_HZ;
     for (const p of this.players.values()) {
+      if (this.halaySet.has(p.id)) continue;
       if (p.dx === 0 && p.dy === 0) {
         if (p.moving) {
           p.moving = false;
@@ -752,6 +853,11 @@ export class RoomState {
 
   // 15 Hz native Bun Pub/Sub broadcast (rare JSON structural events + ultra-compact Binary ticks)
   flushBroadcast(server: Server<WsData>) {
+    if (this.pendingHalaySync) {
+      this.pendingHalaySync = false;
+      server.publish(ROOM_TOPIC, JSON.stringify({ t: 'halay', ...this.getHalayState() }));
+    }
+
     if (this.pendingJoins.length > 0 || this.pendingLeaves.length > 0 || this.pendingMeta.length > 0) {
       const evPacket: { t: 'ev'; j?: PlayerPublic[]; l?: number[]; m?: PlayerPublic[] } = { t: 'ev' };
       if (this.pendingJoins.length > 0) {

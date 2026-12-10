@@ -89,6 +89,7 @@ async function bootstrap() {
         const notes = msg.boardNotes ?? [];
         ui.setBoardNotes(notes);
         world.setWishCount(notes.length);
+        if (msg.halay) world.setHalayState(msg.halay, false);
         ui.enterRoom();
         return;
       }
@@ -132,6 +133,16 @@ async function bootstrap() {
       if (msg.t === 'karaoke') {
         world.triggerGlobalKaraoke(msg.id);
         ui.showToast(`*${msg.by} karaoke söyler*`);
+        return;
+      }
+
+      if (msg.t === 'halay') {
+        world.setHalayState({ members: msg.members, elapsedMs: msg.elapsedMs }, true, msg.action);
+        if (msg.action === 'start' && msg.by) {
+          ui.showToast(`*${msg.by} halay başlatır*`);
+        } else if (msg.action === 'join' && msg.by) {
+          ui.showToast(`*${msg.by} halaya katılır*`);
+        }
         return;
       }
 
@@ -281,6 +292,11 @@ async function bootstrap() {
     },
     onPropAction: handlePropAction,
     onConsumeHeldItem: handleConsumeHeldItem,
+    onHalayToggle: () => {
+      if (!joined) return;
+      if (world.isLocalInHalay()) net.sendHalayLeave();
+      else net.sendHalayJoin();
+    },
     onChat: (text) => {
       if (!joined) return;
       net.sendChat(text);
@@ -298,11 +314,11 @@ async function bootstrap() {
   world.onPropSpriteClick = (prop) => handlePropAction(prop);
   world.onLocalHeldItemChange = (itemIdx) => ui.setHeldItem(itemIdx);
 
-  new PlayerInput(
+  const input = new PlayerInput(
     document.getElementById('dpad') as HTMLElement,
     document.getElementById('dpadNub') as HTMLElement,
     {
-      isActive: () => joined,
+      isActive: () => joined && !world.isLocalInHalay(),
       onDirection: (dx, dy) => {
         world.setLocalInput(dx, dy);
         net.sendInput(dx, dy);
@@ -310,6 +326,11 @@ async function bootstrap() {
       onInteractKey: () => ui.triggerInteract(),
     }
   );
+
+  world.onHalayUiChange = (state) => {
+    if (state.inHalay) input.reset();
+    ui.setHalayState(state);
+  };
 
   if (sessionToken && playerName) {
     autoReconnecting = true;
