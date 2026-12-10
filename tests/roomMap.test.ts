@@ -56,7 +56,7 @@ describe('roomMap collision, seats, and interactive props', () => {
     }
   });
 
-  test('all seats have walkable stand points and sort strictly in front of their furniture', () => {
+  test('all seats have walkable stand points and proper z-sort relative to their furniture', () => {
     let totalSeats = 0;
     for (const f of FURNITURE) {
       if (!f.seats) continue;
@@ -64,7 +64,13 @@ describe('roomMap collision, seats, and interactive props', () => {
       for (const seat of f.seats) {
         totalSeats++;
         expect(collidesWithFurniture(seat.standX, seat.standY)).toBe(false);
-        expect(seat.sortY).toBeGreaterThan(furnitureSortY);
+        if (f.frontOverlayOffsetY != null) {
+          const baseSortY = f.y + f.frontOverlayOffsetY - 1;
+          expect(seat.sortY).toBeGreaterThan(baseSortY);
+          expect(seat.sortY).toBeLessThan(furnitureSortY);
+        } else {
+          expect(seat.sortY).toBeGreaterThan(furnitureSortY);
+        }
         const found = findSeatAtPosition(seat.x, seat.y);
         expect(found?.prop.id).toBe(f.id);
       }

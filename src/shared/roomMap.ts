@@ -69,6 +69,8 @@ export interface FurnitureItem {
   h: number;
   colY: number;
   colH: number;
+  /** Optional local Y offset where a foreground backrest/lip begins (renders in front of seated players) */
+  frontOverlayOffsetY?: number;
   seats?: readonly SeatSpec[];
   glow?: GlowSpec;
   action?: PropAction;
@@ -142,7 +144,8 @@ function make3SeatsH(
   seatY: number,
   dir: 0 | 1,
   standY: number,
-  sortY: number
+  sortY: number,
+  sitDrop = 4
 ): readonly SeatSpec[] {
   return [23, 63, 103].map((ox) => ({
     x: x + ox,
@@ -151,7 +154,7 @@ function make3SeatsH(
     standX: x + ox,
     standY,
     sortY,
-    sitDrop: 4,
+    sitDrop,
   }));
 }
 
@@ -440,7 +443,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     action: { kind: 'sit', label: '🛋️ Koltuğa Otur (3 Kişilik)', range: 68 },
   },
   { id: 'table-vip', kind: 'table', x: 156, y: 506, w: 84, h: 38, colY: 518, colH: 22 },
-  // Middle 3-seater sofa (facing up toward VIP table)
+  // Middle 3-seater sofa (facing up toward VIP table — backrest foreground occludes seated legs!)
   {
     id: 'vip-sofa-mid',
     kind: 'couch_3_u',
@@ -450,10 +453,11 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 44,
     colY: 608,
     colH: 24,
-    seats: make3SeatsH(136, 624, 1, 580, 638),
+    frontOverlayOffsetY: 22,
+    seats: make3SeatsH(136, 624, 1, 580, 624, 2),
     action: { kind: 'sit', label: '🛋️ Koltuğa Otur (3 Kişilik)', range: 70 },
   },
-  // Lower 3-seater sofa (facing up)
+  // Lower 3-seater sofa (facing up — backrest foreground occludes seated legs!)
   {
     id: 'vip-sofa-bot',
     kind: 'couch_3_u',
@@ -463,7 +467,8 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 44,
     colY: 708,
     colH: 24,
-    seats: make3SeatsH(136, 724, 1, 680, 738),
+    frontOverlayOffsetY: 22,
+    seats: make3SeatsH(136, 724, 1, 680, 724, 2),
     action: { kind: 'sit', label: '🛋️ Koltuğa Otur (3 Kişilik)', range: 70 },
   },
   // Extra 2 cozy VIP corner armchairs
@@ -619,7 +624,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
     colH: 30,
     action: { kind: 'play_arcade', label: '🕹️ Arcade Oyna', range: 74 },
   },
-  // Extra 3-seater chill sofa in Arcade Lounge!
+  // Extra 3-seater chill sofa in Arcade Lounge (facing up — backrest foreground occludes seated legs!)
   {
     id: 'arcade-sofa',
     kind: 'couch_3_u',
@@ -629,7 +634,8 @@ export const FURNITURE: readonly FurnitureItem[] = [
     h: 44,
     colY: 726,
     colH: 24,
-    seats: make3SeatsH(1142, 742, 1, 698, 756),
+    frontOverlayOffsetY: 22,
+    seats: make3SeatsH(1142, 742, 1, 698, 742, 2),
     action: { kind: 'sit', label: '🛋️ Koltuğa Otur (3 Kişilik)', range: 70 },
   },
   {

@@ -189,7 +189,8 @@ export class CharacterActor {
     const enlightenLift = enlightened ? 3.5 + Math.sin(t * 4.5) * 2.2 : 0;
     const sitDrop = seatHit ? seatHit.seat.sitDrop : 0;
     this.bodyGroup.y = Math.round(sitDrop - danceBounce - hopOffset - enlightenLift);
-    this.shadowSp.alpha = seatHit ? 0.3 : enlightened ? 0.25 : 1;
+    this.shadowSp.visible = !seatHit;
+    this.shadowSp.alpha = enlightened ? 0.25 : 1;
     this.nameBg.y = -47 + this.bodyGroup.y;
     this.nameText.y = -47 + this.bodyGroup.y;
 
@@ -222,7 +223,13 @@ export class CharacterActor {
       this.enlightenGfx.visible = false;
     }
 
-    const desiredRing: 'none' | 'local' | 'nearby' = isLocal ? 'local' : isNearby ? 'nearby' : 'none';
+    const desiredRing: 'none' | 'local' | 'nearby' = seatHit
+      ? 'none'
+      : isLocal
+        ? 'local'
+        : isNearby
+          ? 'nearby'
+          : 'none';
     if (desiredRing !== this.lastRingState) {
       this.lastRingState = desiredRing;
       if (desiredRing === 'local') {
@@ -237,9 +244,7 @@ export class CharacterActor {
     }
 
     this.root.position.set(rxi, ryi);
-    const sortY = seatHit
-      ? Math.max(seatHit.seat.sortY, seatHit.prop.colY + seatHit.prop.colH + 4 + seatHit.seatIndex * 0.25)
-      : this.ry;
+    const sortY = seatHit ? seatHit.seat.sortY + seatHit.seatIndex * 0.25 : this.ry;
     this.root.zIndex = Math.round(sortY * 10);
   }
 

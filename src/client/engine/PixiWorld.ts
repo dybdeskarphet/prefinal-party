@@ -1,4 +1,4 @@
-import { AbstractRenderer, Application, Container, Sprite, TextureSource } from 'pixi.js';
+import { AbstractRenderer, Application, Container, Rectangle, Sprite, Texture, TextureSource } from 'pixi.js';
 import {
   INTERACT_RANGE,
   getItemByIndex,
@@ -83,10 +83,27 @@ export class PixiWorld {
 
     this.ySortLayer.sortableChildren = true;
     for (const f of FURNITURE) {
-      const sp = new Sprite(this.atlas.getFurniture(f.kind));
+      const tex = this.atlas.getFurniture(f.kind);
+      const sp = new Sprite(tex);
       sp.position.set(f.x, f.y);
-      sp.zIndex = Math.round((f.colY + f.colH) * 10);
-      this.ySortLayer.addChild(sp);
+      if (f.frontOverlayOffsetY != null) {
+        const cutY = f.frontOverlayOffsetY;
+        sp.zIndex = Math.round((f.y + cutY - 1) * 10);
+        this.ySortLayer.addChild(sp);
+
+        // Foreground backrest strip renders IN FRONT OF seated players and BEHIND walking-in-front players
+        const fgTex = new Texture({
+          source: tex.source,
+          frame: new Rectangle(tex.frame.x, tex.frame.y + cutY, tex.frame.width, tex.frame.height - cutY),
+        });
+        const fgSp = new Sprite(fgTex);
+        fgSp.position.set(f.x, f.y + cutY);
+        fgSp.zIndex = Math.round((f.colY + f.colH) * 10);
+        this.ySortLayer.addChild(fgSp);
+      } else {
+        sp.zIndex = Math.round((f.colY + f.colH) * 10);
+        this.ySortLayer.addChild(sp);
+      }
     }
     this.world.addChild(this.ySortLayer);
     this.world.addChild(this.lighting.overlayLayer);
