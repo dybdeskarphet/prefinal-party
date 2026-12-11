@@ -6,6 +6,7 @@ export const ROOT_DIR = path.resolve(import.meta.dir, '../..');
 export const DIST_DIR = path.join(ROOT_DIR, 'dist');
 export const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
+export const HOST = (process.env.HOST || '127.0.0.1').trim();
 export const PORT = Number(process.env.PORT) || 3000;
 export const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://localhost:3000').trim();
 export const SCREEN_PASSWORD = process.env.SCREEN_PASSWORD || 'change-me-before-party';

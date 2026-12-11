@@ -8,7 +8,7 @@ import {
   signScreenCookie,
   verifyScreenPassword,
 } from './auth';
-import { DIST_DIR, IS_DEFAULT_SCREEN_PASSWORD, MIME_TYPES, PORT, PUBLIC_DIR, PUBLIC_URL } from './config';
+import { DIST_DIR, HOST, IS_DEFAULT_SCREEN_PASSWORD, MIME_TYPES, PORT, PUBLIC_DIR, PUBLIC_URL } from './config';
 import { gameLog } from './logger';
 import { getQrSvg } from './qr';
 import { RoomState, type WsData } from './roomState';
@@ -51,7 +51,7 @@ async function serveStatic(pathname: string): Promise<Response> {
 }
 
 const server = Bun.serve<WsData>({
-  hostname: '127.0.0.1',
+  hostname: HOST,
   port: PORT,
 
   async fetch(req, srv) {
